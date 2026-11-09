@@ -49,11 +49,12 @@ function CallInterpreter() {
   useEffect(() => {
     const checkAvailability = async () => {
       setInterpreterStatus('checking');
+      // UPDATED: Now checks for 'availability_status' = 'Online' instead of 'status' = 'Active'
       const { count, error } = await supabase
         .from('profiles')
         .select('*', { count: 'exact', head: true })
         .in('role', ['interpreter', 'admin'])
-        .eq('status', 'Active');
+        .eq('availability_status', 'Online'); 
       
       if (!error && count > 0) {
         setInterpreterStatus('available');

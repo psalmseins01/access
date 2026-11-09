@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -6,6 +7,7 @@ import Calendar from '../components/Calendar';
 import PaymentModal from '../components/PaymentModal';
 
 function VideoBooking() {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
@@ -21,12 +23,15 @@ function VideoBooking() {
   const [briefingContext, setBriefingContext] = useState('');
   const [secureRoomId, setSecureRoomId] = useState('');
 
-  // NEW: Meeting Platform & Link States
+  // Meeting Platform & Link States
   const [meetingPlatform, setMeetingPlatform] = useState('secure-room');
   const [meetingLink, setMeetingLink] = useState('');
 
   // State for dynamic booked slots from Supabase
   const [dynamicBookedSlots, setDynamicBookedSlots] = useState([]);
+
+  // State for the matched interpreter
+  const [matchedInterpreter, setMatchedInterpreter] = useState(null);
 
   // Pricing Logic: Base rate $2/min. Premium adds 20%.
   const baseRate = 2; 
@@ -39,7 +44,7 @@ function VideoBooking() {
     if (i !== 17) allSlots.push(`${i.toString().padStart(2, '0')}:30`);
   }
 
-  // Matched Interpreter Profiles
+  // Fallback Interpreter Profiles (used if DB is empty)
   const interpreterProfiles = {
     'English': { name: 'Sarah Jenkins', rating: 4.9, sessions: 342, specialty: 'Business & Legal' },
     'Igbo': { name: 'Chidi Okafor', rating: 5.0, sessions: 128, specialty: 'Medical & Community' },
@@ -47,7 +52,38 @@ function VideoBooking() {
     'Pidgin English': { name: 'Emeka Nwosu', rating: 4.8, sessions: 215, specialty: 'General & Community' }
   };
 
-  // Fetch booked slots from Supabase when a date is selected
+  // 1. Fetch an available interpreter for the selected language
+  useEffect(() => {
+    const fetchInterpreter = async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, full_name')
+        .eq('role', 'interpreter')
+        .eq('availability_status', 'Online')
+        .limit(1)
+        .single();
+
+      if (data && !error) {
+        setMatchedInterpreter({
+          id: data.id,
+          name: data.full_name || 'Professional Interpreter',
+          rating: 4.9,
+          sessions: 100
+        });
+      } else {
+        const mock = interpreterProfiles[selectedLanguage];
+        setMatchedInterpreter({
+          id: 'mock-interpreter',
+          name: mock.name,
+          rating: mock.rating,
+          sessions: mock.sessions
+        });
+      }
+    };
+    fetchInterpreter();
+  }, [selectedLanguage]);
+
+  // 2. Fetch booked slots from Supabase when a date is selected
   useEffect(() => {
     const fetchBookedSlots = async () => {
       if (!selectedDate) {
@@ -79,6 +115,7 @@ function VideoBooking() {
     fetchBookedSlots();
   }, [selectedDate]);
 
+  // 3. Fetch User
   useEffect(() => {
     const fetchUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -92,8 +129,14 @@ function VideoBooking() {
   }, []);
 
   const handleConfirm = () => {
+    // CRITICAL FIX: Ensure user is logged in before opening payment
+    if (!user) {
+      alert("Please log in to book an appointment.");
+      navigate('/login', { state: { from: '/book' } });
+      return;
+    }
+
     if (selectedDate && selectedTime) {
-      // Validate meeting link if a 3rd party platform is selected
       if (meetingPlatform !== 'secure-room' && !meetingLink.trim()) {
         alert(`Please provide a valid ${meetingPlatform === 'zoom' ? 'Zoom' : meetingPlatform === 'teams' ? 'Microsoft Teams' : 'Meeting'} link.`);
         return;
@@ -106,8 +149,10 @@ function VideoBooking() {
 
   const handlePaymentSuccess = async (reference) => {
     setIsPaymentOpen(false);
+    console.log("Payment success triggered. User:", user);
     
-    if (user && selectedDate && selectedTime) {
+    // CRITICAL FIX: Only save to DB if user is authenticated
+    if (user && selectedDate && selectedTime && matchedInterpreter) {
       try {
         // 1. Fetch current wallet balance
         const { data: profileData, error: profileError } = await supabase
@@ -132,6 +177,7 @@ function VideoBooking() {
         // 3. Log the debit transaction
         const { error: txError } = await supabase.from('transactions').insert([{
           user_id: user.id,
+          client_id: user.id, // Fallback for schema compatibility
           type: 'debit',
           amount: totalCost,
           description: `Video Interpretation Booking (${selectedLanguage}, ${duration} mins)`,
@@ -139,7 +185,7 @@ function VideoBooking() {
           created_at: new Date().toISOString()
         }]);
 
-        if (txError) throw txError;
+        if (txError) console.error("Transaction error:", txError);
 
         // 4. Save booking record to Supabase
         const scheduledTime = new Date(`${selectedDate}T${selectedTime}:00`).toISOString();
@@ -151,8 +197,11 @@ function VideoBooking() {
           ? `https://accesslingua.com/room/${roomId}` 
           : meetingLink;
 
-        const { error: bookingError } = await supabase.from('bookings').insert([{
+        console.log("Attempting to save booking to database...");
+        const { data: newBooking, error: bookingError } = await supabase.from('bookings').insert([{
           client_id: user.id,
+          user_id: user.id, // Added to match your DB schema and RLS policies
+          interpreter_id: matchedInterpreter.id !== 'mock-interpreter' ? matchedInterpreter.id : null,
           language: selectedLanguage,
           booking_type: 'Video Call',
           duration_minutes: duration,
@@ -161,18 +210,25 @@ function VideoBooking() {
           is_premium: isPremium,
           status: 'scheduled',
           estimated_rate: totalCost,
-          meeting_platform: meetingPlatform, // NEW
-          meeting_link: finalMeetingLink     // NEW
-        }]);
+          meeting_platform: meetingPlatform,
+          meeting_link: finalMeetingLink
+        }]).select(); // Added .select() to verify what was saved
 
-        if (bookingError) throw bookingError;
+        if (bookingError) {
+          console.error("Booking DB Error:", bookingError);
+          throw bookingError;
+        } else {
+          console.log("✅ Booking saved successfully:", newBooking);
+        }
 
       } catch (err) {
         console.error("Error processing payment and updating wallet:", err);
-        alert("Payment was successful, but there was an error updating your wallet or booking. Please contact support with your transaction reference.");
+        alert("Payment was successful, but there was an error saving the booking. Please contact support with your transaction reference: " + (reference?.reference || 'N/A'));
       }
     } else {
-      setSecureRoomId(Math.random().toString(36).substring(2, 10).toUpperCase());
+      console.error("User or booking details missing during payment success");
+      alert("Error: You must be logged in to complete this booking. Please try again.");
+      return; // Prevent showing success screen if data is missing
     }
 
     setShowSuccess(true);
@@ -228,7 +284,7 @@ function VideoBooking() {
                 </button>
               </div>
               <p className="text-sm text-gray-600 mt-4">
-                <strong>Interpreter:</strong> {interpreterProfiles[selectedLanguage].name} &nbsp;|&nbsp; <strong>Language:</strong> {selectedLanguage}
+                <strong>Interpreter:</strong> {matchedInterpreter?.name} &nbsp;|&nbsp; <strong>Language:</strong> {selectedLanguage}
               </p>
             </div>
 
@@ -251,12 +307,24 @@ function VideoBooking() {
               )}
             </div>
 
-            <button 
-              onClick={() => window.location.href = '/'} 
-              className="w-full bg-brand-royal hover:bg-brand-navy text-white font-bold py-3 rounded-full transition shadow-lg"
-            >
-              Return to Home
-            </button>
+            {/* Clear Navigation Buttons */}
+            <div className="flex flex-col space-y-3">
+              <button 
+                onClick={() => window.location.href = '/client-dashboard'} 
+                className="w-full bg-brand-royal hover:bg-brand-navy text-white font-bold py-4 rounded-xl transition shadow-lg text-lg flex items-center justify-center space-x-2"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                <span>Go to My Dashboard</span>
+              </button>
+              
+              <button 
+                onClick={() => window.location.href = '/'} 
+                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-xl transition"
+              >
+                Return to Home
+              </button>
+            </div>
+
           </div>
         </main>
         <Footer />
@@ -358,21 +426,21 @@ function VideoBooking() {
                   <div className="bg-gradient-to-br from-brand-navy to-brand-royal rounded-xl p-5 text-white shadow-lg transition-all duration-500">
                     <div className="flex items-center space-x-4">
                       <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center text-xl font-bold border-2 border-white/30 backdrop-blur-sm">
-                        {interpreterProfiles[selectedLanguage].name.charAt(0)}
+                        {matchedInterpreter?.name ? matchedInterpreter.name.charAt(0) : 'I'}
                       </div>
                       <div className="flex-grow">
                         <h4 className="font-bold text-base flex items-center">
                           Meet Your Matched Interpreter
                           <span className="ml-2 w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
                         </h4>
-                        <p className="text-blue-200 text-sm font-medium">{interpreterProfiles[selectedLanguage].name}</p>
+                        <p className="text-blue-200 text-sm font-medium">{matchedInterpreter?.name || 'Loading...'}</p>
                         <div className="flex items-center space-x-3 mt-1 text-xs">
                           <span className="flex items-center text-yellow-400 font-bold">
                             <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                            {interpreterProfiles[selectedLanguage].rating}
+                            {matchedInterpreter?.rating || '4.9'}
                           </span>
                           <span className="text-blue-300">•</span>
-                          <span className="text-blue-100">{interpreterProfiles[selectedLanguage].sessions}+ Sessions</span>
+                          <span className="text-blue-100">{matchedInterpreter?.sessions || '100'}+ Sessions</span>
                         </div>
                       </div>
                     </div>
@@ -400,7 +468,7 @@ function VideoBooking() {
                     </div>
                   </div>
 
-                  {/* NEW: Meeting Platform Selection */}
+                  {/* Meeting Platform Selection */}
                   <div>
                     <label className="block text-gray-700 font-medium mb-2">Meeting Platform</label>
                     <select 
@@ -415,7 +483,7 @@ function VideoBooking() {
                     </select>
                   </div>
 
-                  {/* NEW: Conditional Meeting Link Input */}
+                  {/* Conditional Meeting Link Input */}
                   {meetingPlatform !== 'secure-room' && (
                     <div>
                       <label className="block text-gray-700 font-medium mb-2">

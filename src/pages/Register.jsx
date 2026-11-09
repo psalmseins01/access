@@ -8,6 +8,7 @@ function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [role, setRole] = useState('client'); // Default role is client
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   
   const [loading, setLoading] = useState(false);
@@ -44,28 +45,60 @@ function Register() {
       return;
     }
 
-    // Supabase Sign Up
-    const { data, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
+    try {
+      // 1. Supabase Sign Up
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName,
+            role: role, // Pass role to auth metadata
+          },
         },
-      },
-    });
+      });
 
-    if (authError) {
-      setError(authError.message);
-      setLoading(false);
-    } else {
-      setSuccess('Account created successfully! Please check your email inbox (and spam folder) to verify your account before logging in.');
-      setLoading(false);
+      if (authError) throw authError;
+
+      // 2. Create OR Update Profile in 'profiles' table
+      if (authData.user) {
+        // Set approval_status to 'pending' for interpreters, 'approved' for clients
+        const approvalStatus = role === 'interpreter' ? 'pending' : 'approved';
+
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .upsert(
+            {
+              id: authData.user.id,
+              full_name: fullName,
+              email: email,
+              role: role,
+              wallet_balance: 0,
+              approval_status: approvalStatus // <-- NEW: Tracks admin approval
+            },
+            { onConflict: 'id' } 
+          );
+
+        if (profileError) throw profileError;
+      }
+
+      // 3. Custom success message based on role
+      if (role === 'interpreter') {
+        setSuccess('Interpreter account created! Your account is currently pending admin approval. You will be able to log in once an administrator approves your profile.');
+      } else {
+        setSuccess('Account created successfully! Please check your email inbox (and spam folder) to verify your account before logging in.');
+      }
       
-      // Optional: Automatically redirect to login after 5 seconds
+      // Automatically redirect to login after 4 seconds
       setTimeout(() => {
         navigate('/login');
-      }, 5000);
+      }, 4000);
+      
+    } catch (err) {
+      console.error('Registration error:', err);
+      setError(err.message || 'An error occurred during registration.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -122,6 +155,19 @@ function Register() {
               placeholder="you@example.com"
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-royal transition"
             />
+          </div>
+
+          {/* Role Selection Dropdown */}
+          <div>
+            <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">I am a:</label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-royal transition bg-white dark:bg-gray-700"
+            >
+              <option value="client">Client (Looking for interpretation)</option>
+              <option value="interpreter">Interpreter (Providing services)</option>
+            </select>
           </div>
 
           <div>

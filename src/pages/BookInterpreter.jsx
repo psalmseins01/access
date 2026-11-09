@@ -1,14 +1,24 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabaseClient'; // <-- ADDED: Required for real-time slot blocking
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabaseClient';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import Calendar from '../components/Calendar';
 import PaymentModal from '../components/PaymentModal';
 
 function BookInterpreter() {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(null);
+  
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState(null);
-  const [duration, setDuration] = useState(60);
+  
+  // Duration States
+  const [duration, setDuration] = useState(30);
+  const [isCustomDuration, setIsCustomDuration] = useState(false);
+  const [customDuration, setCustomDuration] = useState('');
+  
   const [isEmergency, setIsEmergency] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('Mandarin Chinese');
   
@@ -21,7 +31,7 @@ function BookInterpreter() {
   // State for Pre-Call Smart Briefing
   const [briefingContext, setBriefingContext] = useState('');
 
-  // NEW: State for dynamic booked slots from Supabase
+  // State for dynamic booked slots from Supabase
   const [dynamicBookedSlots, setDynamicBookedSlots] = useState([]);
 
   // Mock data for matched interpreters based on language
@@ -41,8 +51,11 @@ function BookInterpreter() {
   };
   const currentRate = rateMap[selectedLanguage] || 0.50;
   
+  // Use custom duration if selected, otherwise use preset duration
+  const activeDuration = isCustomDuration ? (parseInt(customDuration) || 0) : duration;
+  
   const emergencyFee = isEmergency ? 20.00 : 0;
-  const subtotal = duration * currentRate;
+  const subtotal = activeDuration * currentRate;
   const totalCost = subtotal + emergencyFee;
 
   const allSlots = [];
@@ -51,7 +64,36 @@ function BookInterpreter() {
     if (i !== 17) allSlots.push(`${i.toString().padStart(2, '0')}:30`);
   }
 
-  // NEW: Fetch booked slots from Supabase when a date is selected
+  // SAFE DATE FORMATTER: Prevents "1970" or "Invalid Date" bugs
+  const formatDisplayDate = (dateInput) => {
+    if (!dateInput) return 'Select a date';
+    let d;
+    if (dateInput instanceof Date) {
+      d = dateInput;
+    } else if (typeof dateInput === 'number') {
+      const now = new Date();
+      d = new Date(now.getFullYear(), now.getMonth(), dateInput);
+    } else {
+      d = new Date(dateInput);
+    }
+    if (isNaN(d.getTime()) || d.getFullYear() < 2020) return 'Invalid Date';
+    return d.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+  };
+
+  // Fetch logged-in user on mount
+  useEffect(() => {
+    const fetchUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      setUser(user);
+      if (user) {
+        setUserEmail(user.email || '');
+      }
+      setLoading(false);
+    };
+    fetchUser();
+  }, []);
+
+  // Fetch booked slots from Supabase when a date is selected
   useEffect(() => {
     const fetchBookedSlots = async () => {
       if (!selectedDate) {
@@ -59,11 +101,32 @@ function BookInterpreter() {
         return;
       }
       
-      // Create start and end of the selected day in ISO format
-      const startOfDay = new Date(`${selectedDate}T00:00:00`).toISOString();
-      const endOfDay = new Date(`${selectedDate}T23:59:59`).toISOString();
+      // SMART DATE PARSING: Handles Date objects, strings, AND buggy numbers (like '14')
+      let dateObj;
+      if (selectedDate instanceof Date) {
+        dateObj = selectedDate;
+      } else if (typeof selectedDate === 'string') {
+        dateObj = new Date(selectedDate);
+      } else if (typeof selectedDate === 'number') {
+        // Fallback: If calendar only returns the day number, assume current month/year
+        const now = new Date();
+        dateObj = new Date(now.getFullYear(), now.getMonth(), selectedDate);
+        console.log("⚠️ Calendar returned a number. Reconstructed date to:", dateObj);
+      } else {
+        console.error("Invalid date type:", selectedDate);
+        setDynamicBookedSlots([]);
+        return;
+      }
 
-      // Query Supabase for any bookings on this day that are scheduled, pending, or completed
+      if (isNaN(dateObj.getTime())) {
+        console.error("Invalid date selected:", selectedDate);
+        setDynamicBookedSlots([]);
+        return;
+      }
+
+      const startOfDay = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).toISOString();
+      const endOfDay = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 23, 59, 59, 999).toISOString();
+
       const { data, error } = await supabase
         .from('bookings')
         .select('scheduled_time')
@@ -72,11 +135,12 @@ function BookInterpreter() {
         .in('status', ['scheduled', 'pending', 'completed']); 
 
       if (data && !error) {
-        // Extract just the "HH:MM" part of the scheduled_time to match our slot format
         const booked = data.map(booking => {
-          const date = new Date(booking.scheduled_time);
-          return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-        });
+          const bDate = new Date(booking.scheduled_time);
+          if (isNaN(bDate.getTime())) return null;
+          return `${bDate.getHours().toString().padStart(2, '0')}:${bDate.getMinutes().toString().padStart(2, '0')}`;
+        }).filter(Boolean);
+        
         setDynamicBookedSlots(booked);
       } else {
         setDynamicBookedSlots([]);
@@ -107,7 +171,7 @@ function BookInterpreter() {
 
   const handleDownloadCalendar = () => {
     const eventDate = new Date(); 
-    const endDate = new Date(eventDate.getTime() + duration * 60000);
+    const endDate = new Date(eventDate.getTime() + activeDuration * 60000);
     const formatICSDate = (date) => date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
     const icsContent = `BEGIN:VCALENDAR
@@ -134,6 +198,17 @@ END:VCALENDAR`;
   };
 
   const handleConfirmBooking = () => {
+    if (!user) {
+      alert("Please log in to book an appointment.");
+      navigate('/login', { state: { from: '/book' } });
+      return;
+    }
+
+    if (isCustomDuration && (!customDuration || parseInt(customDuration) <= 0)) {
+      alert("Please enter a valid duration in minutes.");
+      return;
+    }
+
     if (selectedDate && selectedTime) {
       setIsPaymentOpen(true);
     } else {
@@ -141,16 +216,138 @@ END:VCALENDAR`;
     }
   };
 
-  const handlePaymentSuccess = () => {
-    setIsPaymentOpen(false);
-    setShowSuccessModal(true);
+  // 100% BULLETPROOF DATE PARSING & FALLBACK REDIRECT
+  const handlePaymentSuccess = async (reference) => {
+    setIsPaymentOpen(false); // Close payment modal immediately
+    
+    if (user && selectedDate && selectedTime) {
+      try {
+        // 1. Fetch current wallet balance
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('wallet_balance')
+          .eq('id', user.id)
+          .single();
+
+        if (profileError) throw profileError;
+
+        const currentBalance = profileData.wallet_balance || 0;
+        const newBalance = Math.max(0, currentBalance - totalCost);
+
+        // 2. Deduct from wallet
+        const { error: updateError } = await supabase
+          .from('profiles')
+          .update({ wallet_balance: newBalance })
+          .eq('id', user.id);
+
+        if (updateError) throw updateError;
+
+        // 3. Log the debit transaction
+        const { error: txError } = await supabase.from('transactions').insert([{
+          user_id: user.id,
+          type: 'debit',
+          amount: totalCost,
+          description: `Interpretation Booking (${selectedLanguage}, ${activeDuration} mins)`,
+          reference: reference?.reference || `BOOK-${Date.now()}`,
+          created_at: new Date().toISOString()
+        }]);
+
+        if (txError) console.error("Transaction error:", txError);
+
+        // 4. Save booking record to Supabase (SMART DATE CONSTRUCTION)
+        console.log("DEBUG: selectedDate raw value =", selectedDate, "Type:", typeof selectedDate);
+        
+        let tempDate;
+        if (selectedDate instanceof Date) {
+          tempDate = selectedDate;
+        } else if (typeof selectedDate === 'string') {
+          tempDate = new Date(selectedDate);
+        } else if (typeof selectedDate === 'number') {
+          // Fallback: If calendar only returns the day number (e.g., 14), assume current month/year
+          const now = new Date();
+          tempDate = new Date(now.getFullYear(), now.getMonth(), selectedDate);
+          console.log("⚠️ WARNING: selectedDate was a number. Reconstructed date to:", tempDate);
+        } else {
+          throw new Error(`Invalid date type: ${typeof selectedDate}. Expected Date object, string, or number.`);
+        }
+        
+        if (isNaN(tempDate.getTime())) {
+          throw new Error(`Invalid date: ${selectedDate}. Could not parse date.`);
+        }
+        
+        if (tempDate.getFullYear() < 2020) {
+          throw new Error(`Invalid date selected. Year ${tempDate.getFullYear()} is in the past. Please choose a valid future date.`);
+        }
+
+        const year = tempDate.getFullYear();
+        const month = tempDate.getMonth(); // 0-indexed
+        const day = tempDate.getDate();
+        
+        const timeStr = typeof selectedTime === 'string' ? selectedTime : '00:00';
+        const [hours, minutes] = timeStr.split(':').map(Number);
+
+        const finalBookingDate = new Date(year, month, day, hours, minutes, 0, 0);
+        const scheduledTime = finalBookingDate.toISOString();
+        
+        console.log("DEBUG: Final scheduledTime to save =", scheduledTime);
+
+        const roomId = Math.random().toString(36).substring(2, 10).toUpperCase();
+        const finalMeetingLink = `https://accesslingua.com/room/${roomId}`;
+
+        console.log("Attempting to save booking to database...", { scheduledTime, activeDuration });
+        
+        const { data: newBooking, error: bookingError } = await supabase.from('bookings').insert([{
+          user_id: user.id,
+          interpreter_id: null,
+          language: selectedLanguage,
+          booking_type: 'Video Call',
+          duration_minutes: activeDuration,
+          scheduled_time: scheduledTime,
+          status: 'scheduled',
+          total_cost: totalCost,
+          meeting_platform: 'secure-room',
+          meeting_link: finalMeetingLink,
+          briefing_notes: briefingContext,
+          created_at: new Date().toISOString()
+        }]).select();
+
+        if (bookingError) throw bookingError;
+        
+        console.log("✅ CLEAN BOOKING SAVED:", newBooking);
+        setShowSuccessModal(true); // Show the app's success modal
+
+      } catch (err) {
+        console.error("❌ FATAL ERROR in handlePaymentSuccess:", err);
+        
+        const errorMsg = err.message || "Unknown database error";
+        alert(`Payment was successful, but there was an issue saving the booking details.\n\nDatabase Error: ${errorMsg}\n\nReference: ${reference?.reference || 'N/A'}\n\nRedirecting to dashboard...`);
+        
+        navigate('/client-dashboard');
+      }
+    } else {
+      console.error("User or booking details missing");
+      alert("Error: You must be logged in to complete this booking.");
+      navigate('/client-dashboard');
+    }
   };
 
   const proceedToSession = () => {
     setShowSuccessModal(false);
-    setTimeLeft(duration * 60);
+    setTimeLeft(activeDuration * 60);
     setIsSessionActive(true);
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col pt-36">
+        <Navbar />
+        <main className="flex-grow flex items-center justify-center">
+          <div className="w-12 h-12 border-4 border-brand-royal border-t-transparent rounded-full animate-spin"></div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   // --- LIVE SESSION SCREEN ---
   if (isSessionActive) {
@@ -172,7 +369,7 @@ END:VCALENDAR`;
                 {formatTime(timeLeft)}
               </div>
               <p className="mt-4 text-blue-100">
-                Scheduled for {selectedTime} on the {selectedDate}th ({duration} mins)
+                Scheduled for {selectedTime} on {formatDisplayDate(selectedDate)} ({activeDuration} mins)
               </p>
             </div>
 
@@ -205,100 +402,110 @@ END:VCALENDAR`;
         amount={totalCost.toFixed(2)} 
         purpose={`Interpretation Quote (${selectedLanguage})`} 
         onSuccess={handlePaymentSuccess}
+        userEmail={user?.email}
       />
 
-      {/* SUCCESS MODAL */}
+      {/* SUCCESS MODAL - REDUCED SIZE */}
       {showSuccessModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-8 text-center relative">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 relative max-h-[90vh] overflow-y-auto">
             <button 
-              onClick={() => setShowSuccessModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+              onClick={() => {
+                setShowSuccessModal(false);
+                navigate('/client-dashboard');
+              }}
+              className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition"
             >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </button>
             
-            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <svg className="w-10 h-10 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
             </div>
             
-            <h2 className="text-2xl font-bold text-brand-navy mb-2">Booking Confirmed!</h2>
-            <p className="text-gray-500 mb-6">Your interpreter is scheduled and ready.</p>
+            <h2 className="text-2xl font-bold text-brand-navy text-center mb-2">Booking Confirmed!</h2>
+            <p className="text-gray-500 text-center mb-6 text-sm">Your interpreter is scheduled and ready.</p>
 
-            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-5 text-left mb-6">
-              <h4 className="font-bold text-brand-navy text-sm uppercase tracking-wider mb-3 border-b border-gray-200 pb-2">Quote Breakdown</h4>
-              <div className="space-y-2 text-sm">
+            <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-4">
+              <h4 className="font-bold text-brand-navy text-xs uppercase tracking-wider mb-3 border-b border-gray-200 pb-2">Quote Breakdown</h4>
+              <div className="space-y-2 text-xs">
                 <div className="flex justify-between text-gray-600">
-                  <span>Language Pair:</span>
-                  <span className="font-medium text-gray-800">{selectedLanguage} ↔ English</span>
+                  <span>Language:</span>
+                  <span className="font-medium text-gray-800">{selectedLanguage}</span>
                 </div>
                 <div className="flex justify-between text-gray-600">
                   <span>Duration:</span>
-                  <span className="font-medium text-gray-800">{duration} minutes</span>
+                  <span className="font-medium text-gray-800">{activeDuration} min</span>
                 </div>
                 <div className="flex justify-between text-gray-600">
                   <span>Rate:</span>
-                  <span className="font-medium text-gray-800">${currentRate.toFixed(2)} / min</span>
+                  <span className="font-medium text-gray-800">${currentRate}/min</span>
                 </div>
-                <div className="flex justify-between text-gray-600">
-                  <span>Subtotal:</span>
-                  <span className="font-medium text-gray-800">${subtotal.toFixed(2)}</span>
-                </div>
-                {isEmergency && (
-                  <div className="flex justify-between text-red-600">
-                    <span>Emergency Fee:</span>
-                    <span className="font-medium">${emergencyFee.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-brand-navy font-bold text-base pt-2 border-t border-gray-200 mt-2">
-                  <span>Total Paid:</span>
+                <div className="flex justify-between text-brand-navy font-bold text-sm pt-2 border-t border-gray-200">
+                  <span>Total:</span>
                   <span>${totalCost.toFixed(2)}</span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-gray-50 rounded-2xl p-6 text-left space-y-4 mb-6">
-              <div className="flex items-start space-x-3">
-                <svg className="w-6 h-6 text-brand-royal flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+            <div className="space-y-3 mb-4 text-xs">
+              <div className="flex items-start space-x-2">
+                <svg className="w-4 h-4 text-brand-royal flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
                 <div>
-                  <h4 className="font-bold text-gray-800">Confirmation Email Sent</h4>
-                  <p className="text-sm text-gray-600">A detailed receipt has been sent to <span className="font-medium text-brand-navy">{userEmail || 'your email'}</span>.</p>
+                  <p className="font-semibold text-gray-800">Confirmation Sent</p>
+                  <p className="text-gray-600">Receipt sent to {userEmail}</p>
                 </div>
               </div>
               
-              <div className="border-t border-gray-200 my-2"></div>
-
-              <div className="flex items-start space-x-3">
-                <svg className="w-6 h-6 text-brand-cyan flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+              <div className="flex items-start space-x-2">
+                <svg className="w-4 h-4 text-brand-cyan flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                </svg>
                 <div>
-                  <h4 className="font-bold text-gray-800">Reminders Scheduled</h4>
-                  <p className="text-sm text-gray-600">You will receive a reminder 24 hours before, and a final push notification 1 hour before your session.</p>
+                  <p className="font-semibold text-gray-800">Reminders Set</p>
+                  <p className="text-gray-600">24h and 1h before session</p>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+            <div className="grid grid-cols-2 gap-2 mb-4">
               <button 
                 onClick={handleDownloadCalendar}
-                className="flex items-center justify-center space-x-2 bg-white border-2 border-brand-royal text-brand-royal hover:bg-brand-royal hover:text-white font-bold py-3 rounded-xl transition"
+                className="flex items-center justify-center space-x-1 bg-white border-2 border-brand-royal text-brand-royal hover:bg-brand-royal hover:text-white font-semibold py-2 px-3 rounded-lg transition text-xs"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                <span>Add to Calendar</span>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>Calendar</span>
               </button>
               <button 
                 onClick={handleCopyLink}
-                className="flex items-center justify-center space-x-2 bg-white border-2 border-brand-cyan text-brand-cyan hover:bg-brand-cyan hover:text-white font-bold py-3 rounded-xl transition"
+                className="flex items-center justify-center space-x-1 bg-white border-2 border-brand-cyan text-brand-cyan hover:bg-brand-cyan hover:text-white font-semibold py-2 px-3 rounded-lg transition text-xs"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                <span>Copy Guest Link</span>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span>Copy Link</span>
               </button>
             </div>
 
             <button 
-              onClick={proceedToSession}
-              className="w-full bg-brand-navy hover:bg-brand-royal text-white font-bold py-3 rounded-full transition shadow-lg text-lg"
+              onClick={() => {
+                setShowSuccessModal(false);
+                navigate('/client-dashboard');
+              }}
+              className="w-full bg-brand-navy hover:bg-brand-royal text-white font-bold py-2.5 rounded-lg transition shadow-lg text-sm flex items-center justify-center space-x-2"
             >
-              Proceed to Live Session
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+              </svg>
+              <span>Go to Dashboard</span>
             </button>
           </div>
         </div>
@@ -339,7 +546,7 @@ END:VCALENDAR`;
 
                 <div className="p-10 md:col-span-2">
                   <h2 className="text-2xl font-bold text-brand-navy mb-6">Fill in your details</h2>
-                  <form className="space-y-6">
+                  <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
                     <div className="grid md:grid-cols-2 gap-6">
                       <div>
                         <label className="block text-gray-700 font-medium mb-2">Full Name</label>
@@ -365,12 +572,11 @@ END:VCALENDAR`;
                     {selectedDate && (
                       <div>
                         <label className="block text-gray-700 font-medium mb-4">
-                          Available Times for {selectedDate} 
+                          Available Times 
                           <span className="text-sm text-gray-500 ml-2">(Booked slots are automatically blocked)</span>
                         </label>
                         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
                           {allSlots.map((time) => {
-                            // CHECK AGAINST REAL SUPABASE DATA NOW
                             const isBooked = dynamicBookedSlots.includes(time);
                             const isSelected = selectedTime === time;
                             
@@ -398,18 +604,20 @@ END:VCALENDAR`;
 
                     <div>
                       <label className="block text-gray-700 font-medium mb-4">Session Duration</label>
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-3 gap-4 mb-4">
                         {[
-                          { val: 30, label: '30 Mins' },
-                          { val: 60, label: '1 Hour' },
-                          { val: 90, label: '1.5 Hours' }
+                          { val: 5, label: '5 Mins' },
+                          { val: 30, label: '30 Mins' }
                         ].map((option) => (
                           <button
                             key={option.val}
                             type="button"
-                            onClick={() => setDuration(option.val)}
+                            onClick={() => {
+                              setIsCustomDuration(false);
+                              setDuration(option.val);
+                            }}
                             className={`py-3 rounded-lg font-bold transition border-2 ${
-                              duration === option.val 
+                              !isCustomDuration && duration === option.val 
                                 ? 'bg-brand-navy text-white border-brand-navy' 
                                 : 'bg-white text-gray-700 border-gray-300 hover:border-brand-royal'
                             }`}
@@ -417,10 +625,37 @@ END:VCALENDAR`;
                             {option.label}
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCustomDuration(true);
+                            setCustomDuration('');
+                          }}
+                          className={`py-3 rounded-lg font-bold transition border-2 ${
+                            isCustomDuration 
+                              ? 'bg-brand-navy text-white border-brand-navy' 
+                              : 'bg-white text-gray-700 border-gray-300 hover:border-brand-royal'
+                          }`}
+                        >
+                          Other
+                        </button>
                       </div>
+                      
+                      {isCustomDuration && (
+                        <div className="mt-2 animate-fadeIn">
+                          <label className="block text-sm text-gray-600 mb-1">Enter duration in minutes</label>
+                          <input 
+                            type="number" 
+                            min="1"
+                            value={customDuration}
+                            onChange={(e) => setCustomDuration(e.target.value)}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-royal"
+                            placeholder="e.g., 45"
+                          />
+                        </div>
+                      )}
                     </div>
 
-                    {/* EMERGENCY BOOKING TOGGLE */}
                     <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between">
                       <div>
                         <h4 className="font-bold text-red-700">Urgent / Emergency Booking</h4>
@@ -456,7 +691,6 @@ END:VCALENDAR`;
                       </div>
                     </div>
 
-                    {/* Meet Your Matched Interpreter Live Preview Card */}
                     <div className="bg-gradient-to-br from-brand-navy to-brand-royal rounded-xl p-6 text-white shadow-lg transition-all duration-500">
                       <div className="flex items-center space-x-4">
                         <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-2xl font-bold border-2 border-white/30 backdrop-blur-sm">
@@ -485,7 +719,6 @@ END:VCALENDAR`;
                       </div>
                     </div>
 
-                    {/* PRE-CALL SMART BRIEFING CONTEXT BOX */}
                     <div className="bg-brand-navy/5 border border-brand-royal/20 rounded-xl p-5">
                       <div className="flex items-start space-x-3 mb-3">
                         <svg className="w-6 h-6 text-brand-royal flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -505,7 +738,6 @@ END:VCALENDAR`;
                       ></textarea>
                     </div>
 
-                    {/* PROFESSIONAL QUOTE BREAKDOWN */}
                     <div className="bg-gray-50 border border-gray-200 rounded-2xl p-6">
                       <h4 className="font-bold text-brand-navy text-sm uppercase tracking-wider mb-4 border-b border-gray-200 pb-2">Your Quote</h4>
                       <div className="space-y-3 text-sm">
@@ -515,7 +747,7 @@ END:VCALENDAR`;
                         </div>
                         <div className="flex justify-between text-gray-600">
                           <span>Duration:</span>
-                          <span className="font-medium text-gray-800">{duration} minutes</span>
+                          <span className="font-medium text-gray-800">{activeDuration} minutes</span>
                         </div>
                         <div className="flex justify-between text-gray-600">
                           <span>Rate:</span>

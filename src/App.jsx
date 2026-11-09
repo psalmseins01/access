@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { supabase } from './lib/supabaseClient';
 import ScrollToTop from './components/ScrollToTop';
 import WhatsAppButton from './components/WhatsAppButton';
@@ -44,7 +44,7 @@ const AdminRoute = ({ children }) => {
       if (user) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('role')
+          .select('role, approval_status')
           .eq('id', user.id)
           .single();
         
@@ -58,6 +58,69 @@ const AdminRoute = ({ children }) => {
   }, []);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="w-12 h-12 border-4 border-brand-royal border-t-transparent rounded-full animate-spin"></div></div>;
+  if (!user) return <Navigate to="/login" replace />;
+  
+  return children;
+};
+
+// --- SECURITY: Interpreter Route Guard (with Admin Approval Check) ---
+const InterpreterRoute = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [isPending, setIsPending] = useState(false);
+
+  useEffect(() => {
+    const checkInterpreter = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role, approval_status')
+          .eq('id', user.id)
+          .single();
+        
+        if (profile && (profile.role === 'interpreter' || profile.role === 'admin')) {
+          // If they are an interpreter and NOT approved yet, block access
+          if (profile.role === 'interpreter' && profile.approval_status !== 'approved') {
+            setIsPending(true);
+          } else {
+            setUser(user);
+          }
+        }
+      }
+      setLoading(false);
+    };
+    checkInterpreter();
+  }, []);
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="w-12 h-12 border-4 border-brand-royal border-t-transparent rounded-full animate-spin"></div></div>;
+  
+  // Show Pending Approval Screen
+  if (isPending) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 p-4 text-center">
+        <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full">
+          <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h2 className="text-2xl font-bold text-brand-navy mb-2">Account Pending Approval</h2>
+          <p className="text-gray-600 mb-6">Your interpreter account is currently under review by our admin team. You will be granted access once your credentials have been verified.</p>
+          <button 
+            onClick={async () => {
+              await supabase.auth.signOut();
+              window.location.href = '/login';
+            }}
+            className="bg-brand-royal hover:bg-brand-navy text-white font-bold py-3 px-6 rounded-xl transition inline-block"
+          >
+            Log Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) return <Navigate to="/login" replace />;
   
   return children;
@@ -84,8 +147,18 @@ function App() {
         <Route path="/corporate-dashboard" element={<CorporateDashboard />} />
         <Route path="/client-portal" element={<ClientPortal />} />
         <Route path="/client-dashboard" element={<ClientDashboard />} />
-        <Route path="/interpreter-portal" element={<InterpreterPortal />} />
-        <Route path="/interpreter-dashboard" element={<InterpreterDashboard />} />
+        
+        {/* SECURED INTERPRETER ROUTES */}
+        <Route path="/interpreter-portal" element={
+          <InterpreterRoute>
+            <InterpreterPortal />
+          </InterpreterRoute>
+        } />
+        <Route path="/interpreter-dashboard" element={
+          <InterpreterRoute>
+            <InterpreterDashboard />
+          </InterpreterRoute>
+        } />
         
         {/* SECURED ADMIN ROUTE */}
         <Route path="/admin-dashboard" element={
@@ -102,6 +175,9 @@ function App() {
         <Route path="/call-interpreter" element={<CallInterpreter />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        
+        {/* Catch-all route for undefined paths */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       
       {/* GLOBAL FLOATING WIDGETS */}
