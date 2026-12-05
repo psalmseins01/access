@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import Navbar from '../components/Navbar';
@@ -96,12 +96,25 @@ function CallInterpreter() {
     return () => clearInterval(interval);
   }, [step, duration, hasAnnounced]);
 
+  const handleEndCall = useCallback(async () => {
+    if (step === 'call_ended') return;
+    setStep('call_ended');
+    if (callId) {
+      await supabase.from('calls').update({ status: 'Completed' }).eq('id', callId);
+    }
+    setTimeout(() => {
+      navigate('/client-dashboard', {
+        state: { message: `Successfully completed ${selectedLanguage} interpretation call.`, activeTab: 'calls' }
+      });
+    }, 3000);
+  }, [callId, navigate, selectedLanguage, step]);
+
   // Auto-end call when paid time elapses
   useEffect(() => {
     if (step === 'in_call' && callSeconds >= duration * 60) {
       handleEndCall();
     }
-  }, [callSeconds, duration, step]);
+  }, [callSeconds, duration, handleEndCall, step]);
 
   const handleCustomDurationChange = (e) => {
     let val = parseInt(e.target.value);
@@ -186,19 +199,6 @@ function CallInterpreter() {
         setStep('selection');
       }
     }
-  };
-
-  const handleEndCall = async () => {
-    if (step === 'call_ended') return; // Prevent multiple executions
-    setStep('call_ended');
-    if (callId) {
-      await supabase.from('calls').update({ status: 'Completed' }).eq('id', callId);
-    }
-    setTimeout(() => {
-      navigate('/client-dashboard', { 
-        state: { message: `Successfully completed ${selectedLanguage} interpretation call.`, activeTab: 'calls' } 
-      });
-    }, 3000);
   };
 
   // --- LIVE CALL STATE ---

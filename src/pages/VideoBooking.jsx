@@ -6,6 +6,13 @@ import Footer from '../components/Footer';
 import Calendar from '../components/Calendar';
 import PaymentModal from '../components/PaymentModal';
 
+const interpreterProfiles = {
+  'English': { name: 'Sarah Jenkins', rating: 4.9, sessions: 342, specialty: 'Business & Legal' },
+  'Igbo': { name: 'Chidi Okafor', rating: 5.0, sessions: 128, specialty: 'Medical & Community' },
+  'Mandarin Chinese': { name: 'Li Wei', rating: 4.9, sessions: 512, specialty: 'Corporate & Technical' },
+  'Pidgin English': { name: 'Emeka Nwosu', rating: 4.8, sessions: 215, specialty: 'General & Community' }
+};
+
 function VideoBooking() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -45,13 +52,6 @@ function VideoBooking() {
   }
 
   // Fallback Interpreter Profiles (used if DB is empty)
-  const interpreterProfiles = {
-    'English': { name: 'Sarah Jenkins', rating: 4.9, sessions: 342, specialty: 'Business & Legal' },
-    'Igbo': { name: 'Chidi Okafor', rating: 5.0, sessions: 128, specialty: 'Medical & Community' },
-    'Mandarin Chinese': { name: 'Li Wei', rating: 4.9, sessions: 512, specialty: 'Corporate & Technical' },
-    'Pidgin English': { name: 'Emeka Nwosu', rating: 4.8, sessions: 215, specialty: 'General & Community' }
-  };
-
   // 1. Fetch an available interpreter for the selected language
   useEffect(() => {
     const fetchInterpreter = async () => {

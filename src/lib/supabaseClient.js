@@ -1,9 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
+import { requirePublicEnv } from './environment.js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = requirePublicEnv(import.meta.env.VITE_SUPABASE_URL, 'VITE_SUPABASE_URL');
+const supabaseAnonKey = requirePublicEnv(import.meta.env.VITE_SUPABASE_ANON_KEY, 'VITE_SUPABASE_ANON_KEY');
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-// Quick test - remove this after confirming it works
-console.log("✅ Supabase connected:", supabaseUrl);

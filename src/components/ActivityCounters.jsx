@@ -22,7 +22,7 @@ const useCountUp = (end, duration = 2000, isVisible) => {
       }
     };
     requestAnimationFrame(animate);
-  }, [isVisible, end, hasStarted]);
+  }, [isVisible, end, duration, hasStarted]);
 
   return count;
 };

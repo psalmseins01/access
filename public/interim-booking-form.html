@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ACCESS Lingua - Interpreter Booking Request</title>
+    <style>
+      :root { color-scheme: light; font-family: Arial, sans-serif; color: #172033; background: #eef3f8; }
+      body { margin: 0; }
+      main { max-width: 760px; margin: 32px auto; padding: 32px; background: white; border-radius: 16px; box-shadow: 0 12px 40px rgba(23,32,51,.12); }
+      h1 { color: #183b66; margin-top: 0; }
+      .notice { padding: 12px 14px; background: #edf7ff; border-left: 4px solid #1a56db; }
+      fieldset { margin: 20px 0; border: 0; border-bottom: 1px solid #dce3ea; padding: 0 0 18px; }
+      label { display: block; margin: 10px 0 5px; font-weight: 700; }
+      input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #bdc7d2; border-radius: 8px; font: inherit; }
+      textarea { min-height: 100px; }
+      .inline label { display: inline-block; margin-right: 18px; font-weight: 400; }
+      button { border: 0; border-radius: 8px; background: #1a56db; color: white; padding: 12px 18px; font-weight: 700; cursor: pointer; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      @media (max-width: 620px) { main { margin: 0; border-radius: 0; padding: 20px; } .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ACCESS Lingua - Interpreter Booking Request</h1>
+      <p class="notice">This is an interim request form. Submission does not confirm availability, payment, or an appointment.</p>
+      <form id="booking-form">
+        <fieldset>
+          <legend><strong>Service details</strong></legend>
+          <label for="meeting-type">Meeting type *</label>
+          <select id="meeting-type" name="meeting_type" required>
+            <option value="">Select...</option>
+            <option>Interpretation</option>
+            <option>Translation</option>
+            <option>Video Interpretation</option>
+            <option>Emergency/urgent interpretation</option>
+          </select>
+          <label for="industry">Industry sector *</label>
+          <select id="industry" name="industry_sector" required>
+            <option value="">Select...</option>
+            <option>Legal</option><option>Medical</option><option>Corporate</option>
+            <option>Community</option><option>Education</option><option>Government</option>
+            <option>Technical</option><option>Other</option>
+          </select>
+          <label for="contract-status">Contract status *</label>
+          <select id="contract-status" name="contract_status" required>
+            <option value="">Select...</option>
+            <option>Individual</option><option>Company contract</option>
+            <option>Approved subscriber</option><option>No contract yet</option>
+          </select>
+          <div class="grid">
+            <div><label for="participants">Number of participants *</label><input id="participants" name="participants" type="number" min="1" required /></div>
+            <div><label for="duration">Meeting duration (minutes) *</label><input id="duration" name="duration_minutes" type="number" min="1" required /></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend><strong>Schedule</strong></legend>
+          <div class="grid">
+            <div><label for="date">Requested date *</label><input id="date" name="requested_date" type="date" required /></div>
+            <div><label for="time">Requested start time *</label><input id="time" name="requested_time" type="time" required /></div>
+          </div>
+          <label for="timezone">Time zone *</label>
+          <input id="timezone" name="time_zone" type="text" required />
+          <label for="overtime">Overtime preference *</label>
+          <select id="overtime" name="overtime_preference" required>
+            <option value="">Select...</option>
+            <option>End at booked time</option><option>Request approved overtime</option>
+            <option>Confirm overtime before proceeding</option>
+          </select>
+          <label for="follow-up">Follow-up meeting *</label>
+          <select id="follow-up" name="follow_up" required>
+            <option value="">Select...</option>
+            <option>No</option><option>Yes - tentative</option><option>Yes - exact date/time required</option>
+          </select>
+        </fieldset>
+        <fieldset>
+          <legend><strong>Contact details</strong></legend>
+          <label for="account-type">Booking account type *</label>
+          <select id="account-type" name="account_type" required>
+            <option value="">Select...</option><option>Individual</option><option>Company</option>
+          </select>
+          <label for="company">Company name (required for company bookings)</label>
+          <input id="company" name="company_name" type="text" />
+          <div class="grid">
+            <div><label for="name">Full name *</label><input id="name" name="full_name" type="text" required /></div>
+            <div><label for="email">Email address *</label><input id="email" name="email" type="email" required /></div>
+          </div>
+          <div class="grid">
+            <div><label for="phone">Phone number *</label><input id="phone" name="phone" type="tel" required /></div>
+            <div><label for="contact-id">WhatsApp/WeChat ID</label><input id="contact-id" name="messaging_id" type="text" /></div>
+          </div>
+          <label for="dob">Date of birth (only if approved and required)</label>
+          <input id="dob" name="date_of_birth" type="date" />
+        </fieldset>
+        <fieldset>
+          <legend><strong>Language and briefing</strong></legend>
+          <div class="grid">
+            <div><label for="source-language">Source language *</label><input id="source-language" name="source_language" type="text" required /></div>
+            <div><label for="target-language">Target language *</label><input id="target-language" name="target_language" type="text" required /></div>
+          </div>
+          <label for="details">Additional meeting information</label>
+          <textarea id="details" name="additional_information"></textarea>
+          <label><input type="checkbox" name="consent" required /> I consent to being contacted about this request. *</label>
+        </fieldset>
+        <button type="submit">Submit interim request</button>
+      </form>
+    </main>
+  </body>
+</html>

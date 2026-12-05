@@ -105,7 +105,7 @@ function TranscriptViewer({ transcriptData, isLive = false }) {
       content += `Overview: ${aiSummary.overview}\n\n`;
       content += `Key Terms: ${aiSummary.keyTerms.join(', ')}\n\n`;
       content += `Action Items:\n`;
-      aiSummary.actionItems.forEach((item, idx) => {
+      aiSummary.actionItems.forEach((item) => {
         content += `- ${item}\n`;
       });
     }

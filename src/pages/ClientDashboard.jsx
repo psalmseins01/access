@@ -327,7 +327,7 @@ function ClientDashboard() {
         </div>
         <script>
           window.onload = function() { setTimeout(() => window.print(), 500); }
-        <\/script>
+        <${'/'}script>
       </body>
       </html>
     `;

@@ -152,7 +152,7 @@ function AdminDashboard() {
         try {
           const { data: compData } = await supabase.from('companies').select('*').limit(10);
           setCompanies(compData || []);
-        } catch (e) {
+        } catch {
           setCompanies([]);
         }
 

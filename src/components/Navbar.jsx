@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/useTheme';
 import logo from '../assets/logo.png'; 
 
 function Navbar() {

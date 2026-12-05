@@ -1,7 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-
-// 1. Create the Context
-const ThemeContext = createContext();
+import { useEffect, useState } from 'react';
+import { ThemeContext } from './themeContextInstance';
 
 // 2. Create the Provider Component
 export const ThemeProvider = ({ children }) => {
@@ -38,6 +36,3 @@ export const ThemeProvider = ({ children }) => {
     </ThemeContext.Provider>
   );
 };
-
-// 3. THIS IS THE MISSING PIECE! Export the custom hook
-export const useTheme = () => useContext(ThemeContext);

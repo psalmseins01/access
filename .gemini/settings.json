@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "start-dev-server",
+            "type": "command",
+            "command": "$GEMINI_PROJECT_DIR/.gemini/hooks/start-dev-server.sh"
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "name": "commit-guard",
+            "type": "command",
+            "command": "$GEMINI_PROJECT_DIR/.gemini/hooks/commit-guard.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

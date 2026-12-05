@@ -10,8 +10,6 @@ function PaymentModal({ isOpen, onClose, amount, purpose, onSuccess, userEmail }
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  if (!isOpen) return null;
-
   const displayAmount = amount ? Number(amount).toFixed(2) : '0.00';
   const displayPurpose = purpose || 'Interpretation Service';
   const amountInSmallestUnit = Math.round(Number(amount) * 100);
@@ -33,6 +31,8 @@ function PaymentModal({ isOpen, onClose, amount, purpose, onSuccess, userEmail }
   };
 
   const initializePayment = usePaystackPayment(config);
+
+  if (!isOpen) return null;
 
   const handlePayment = () => {
     setErrorMessage('');

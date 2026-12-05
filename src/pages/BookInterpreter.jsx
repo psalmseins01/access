@@ -331,12 +331,6 @@ END:VCALENDAR`;
     }
   };
 
-  const proceedToSession = () => {
-    setShowSuccessModal(false);
-    setTimeLeft(activeDuration * 60);
-    setIsSessionActive(true);
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col pt-36">

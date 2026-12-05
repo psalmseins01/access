@@ -1,12 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 
 function ClientPortal() {
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState(null);
   const [profile, setProfile] = useState({
     name: '',
     walletBalance: 0,
@@ -26,7 +24,6 @@ function ClientPortal() {
         setLoading(false);
         return;
       }
-      setUser(user);
 
       // 1. Get profile & wallet balance
       const { data: profileData } = await supabase
