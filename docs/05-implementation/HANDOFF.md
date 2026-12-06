@@ -3,6 +3,8 @@
 ## Purpose
 The user authorized remediation after WP2. The additive remediation migrations and related frontend safeguards have been applied and tested only in isolated local project `access-wp2-validation`. Stop here for review; do not deploy hosted changes or begin WP3.
 
+For a persistent chronological summary of completed work, see [TASK_SUMMARIES.md](TASK_SUMMARIES.md).
+
 ## Completed
 
 - Repository and Git baseline established
