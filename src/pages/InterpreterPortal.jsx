@@ -31,11 +31,9 @@ function InterpreterPortal() {
       setUser(user);
 
       // 1. Profile & Availability
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('full_name, availability_status')
-        .eq('id', user.id)
-        .single();
+      const { data: profiles, error: profileError } = await supabase.rpc('get_my_profile');
+      if (profileError) console.error('Error fetching profile:', profileError);
+      const profileData = profiles?.[0];
       
       if (profileData) {
         setProfile({

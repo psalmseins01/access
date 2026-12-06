@@ -26,16 +26,22 @@ function ClientPortal() {
       }
 
       // 1. Get profile & wallet balance
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('full_name, wallet_balance')
-        .eq('id', user.id)
-        .single();
+      const { data: profiles, error: profileError } = await supabase.rpc('get_my_profile');
+      if (profileError) console.error('Error fetching profile:', profileError);
+      const profileData = profiles?.[0];
+
+      const { data: balanceData, error: balanceError } = await supabase
+        .from('wallet_balances')
+        .select('balance')
+        .eq('user_id', user.id)
+        .is('company_id', null)
+        .maybeSingle();
+      if (balanceError) console.error('Error fetching wallet balance:', balanceError);
       
       if (profileData) {
         setProfile({
           name: profileData.full_name || user.email?.split('@')[0] || 'Client',
-          walletBalance: profileData.wallet_balance || 0,
+          walletBalance: Number(balanceData?.balance || 0),
         });
       }
 

@@ -42,11 +42,9 @@ const AdminRoute = ({ children }) => {
     const checkAdmin = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role, approval_status')
-          .eq('id', user.id)
-          .single();
+        const { data: profiles, error } = await supabase.rpc('get_my_profile');
+        if (error) console.error('Error checking admin profile:', error);
+        const profile = profiles?.[0];
         
         if (profile && profile.role === 'admin') {
           setUser(user);
@@ -73,11 +71,9 @@ const InterpreterRoute = ({ children }) => {
     const checkInterpreter = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role, approval_status')
-          .eq('id', user.id)
-          .single();
+        const { data: profiles, error } = await supabase.rpc('get_my_profile');
+        if (error) console.error('Error checking interpreter profile:', error);
+        const profile = profiles?.[0];
         
         if (profile && (profile.role === 'interpreter' || profile.role === 'admin')) {
           // If they are an interpreter and NOT approved yet, block access

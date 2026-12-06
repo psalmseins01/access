@@ -15,7 +15,7 @@ function Wallet() {
   const [autoRecharge, setAutoRecharge] = useState(false);
   
   // NEW: Transaction Success Notification State
-  const [showSuccessNotification, setShowSuccessNotification] = useState(false);
+  const [showSuccessNotification] = useState(false);
 
   // Real Data States
   const [callHistory, setCallHistory] = useState([]);
@@ -35,16 +35,16 @@ function Wallet() {
       }
       setUser(user);
 
-      // 2. Fetch Wallet Balance from 'profiles' table
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('wallet_balance')
-        .eq('id', user.id)
-        .single();
+      // 2. Read the balance from the ledger projection
+      const { data: balanceRow, error: balanceError } = await supabase
+        .from('wallet_balances')
+        .select('balance')
+        .eq('user_id', user.id)
+        .is('company_id', null)
+        .maybeSingle();
 
-      if (!profileError && profile) {
-        setBalance(profile.wallet_balance || 0);
-      }
+      if (balanceError) console.error('Error fetching wallet balance:', balanceError);
+      setBalance(Number(balanceRow?.balance || 0));
 
       // 3. Fetch Transaction History
       const { data: txData, error: txError } = await supabase
@@ -77,56 +77,9 @@ function Wallet() {
     setIsPaymentOpen(true);
   };
 
-  // Handle Successful Payment (Updates Database with Audit Trail)
-  const handlePaymentSuccess = async (reference) => {
-    if (!user) return;
-
-    const newBalance = balance + rechargeAmount;
-    const txRef = reference?.reference || `MANUAL-${Date.now()}`;
-
-    // 1. Update Balance in 'profiles' table
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .update({ wallet_balance: newBalance })
-      .eq('id', user.id);
-
-    // 2. Insert Record into 'transactions' table with reference for security/audit
-    const { error: txError } = await supabase
-      .from('transactions')
-      .insert([{
-        user_id: user.id,
-        description: "Wallet Top-up (Credits)",
-        amount: rechargeAmount,
-        type: "credit",
-        reference: txRef,
-        created_at: new Date().toISOString()
-      }]);
-
-    if (!profileError && !txError) {
-      // 3. Update Local State to reflect changes immediately
-      setBalance(newBalance);
-      
-      const newTransaction = {
-        id: Date.now(), // temporary ID for immediate UI update
-        user_id: user.id,
-        description: "Wallet Top-up (Credits)",
-        amount: rechargeAmount,
-        type: "credit",
-        reference: txRef,
-        created_at: new Date().toISOString()
-      };
-      setTransactions([newTransaction, ...transactions]);
-      
-      setIsPaymentOpen(false);
-      setRechargeAmount(0); // Reset amount to prevent accidental double-charges
-      
-      // 🔔 Show success notification
-      setShowSuccessNotification(true);
-      setTimeout(() => setShowSuccessNotification(false), 4000);
-    } else {
-      console.error("Error updating wallet:", profileError, txError);
-      alert(`Payment succeeded, but there was an error updating your wallet history. Please contact support with reference: ${txRef}`);
-    }
+  const handlePaymentSuccess = () => {
+    setIsPaymentOpen(false);
+    alert('Wallet funding is unavailable until payment is verified by the server.');
   };
 
   const copyToClipboard = (text) => {

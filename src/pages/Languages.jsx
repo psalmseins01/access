@@ -47,7 +47,7 @@ function Languages() {
       const { data } = await supabase
         .from('profiles')
         .select('languages, availability_status')
-        .eq('availability_status', 'Online');
+        .eq('availability_status', 'online');
 
       if (data) {
         const counts = {};

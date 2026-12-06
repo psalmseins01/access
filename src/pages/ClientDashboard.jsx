@@ -96,11 +96,17 @@ function ClientDashboard() {
       console.log("✅ Logged in User ID:", user.id);
 
       // 2. Fetch Profile Data
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('full_name, phone, avatar_url, wallet_balance, id')
-        .eq('id', user.id)
-        .single();
+      const { data: profiles, error: profileError } = await supabase.rpc('get_my_profile');
+      const profileData = profiles?.[0];
+      if (profileError) console.error("Error fetching profile:", profileError);
+
+      const { data: balanceData, error: balanceError } = await supabase
+        .from('wallet_balances')
+        .select('balance')
+        .eq('user_id', user.id)
+        .is('company_id', null)
+        .maybeSingle();
+      if (balanceError) console.error("Error fetching wallet balance:", balanceError);
 
       const userEmail = user.email || '';
       if (!profileError && profileData) {
@@ -111,7 +117,7 @@ function ClientDashboard() {
           memberId: profileData.id ? `MEM-${profileData.id.slice(0, 8).toUpperCase()}` : 'MEM-XXXXX',
           company: '',
           photo: profileData.avatar_url || null,
-          walletBalance: profileData.wallet_balance || 0
+          walletBalance: Number(balanceData?.balance || 0)
         });
       } else {
         setProfile(prev => ({

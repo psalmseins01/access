@@ -28,9 +28,11 @@ function AdminDashboard() {
     const fetchAdminData = async () => {
       setLoadingData(true);
       try {
+        const { data: adminProfiles, error: profilesError } = await supabase.rpc('get_admin_profiles');
+        if (profilesError) throw profilesError;
+        const profiles = adminProfiles || [];
+
         // 1. Stats
-        const { count: userCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
-        const { count: interpreterCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'interpreter');
         const { count: bookingCount } = await supabase.from('bookings').select('*', { count: 'exact', head: true });
         
         const { data: txData } = await supabase.from('transactions').select('amount').eq('type', 'credit');
@@ -38,18 +40,16 @@ function AdminDashboard() {
 
         setStats({
           revenue: totalRevenue,
-          users: userCount || 0,
-          interpreters: interpreterCount || 0,
+          users: profiles.length,
+          interpreters: profiles.filter(profile => profile.role === 'interpreter').length,
           bookings: bookingCount || 0
         });
 
         // 2. Users (Clients & Interpreters)
-        const { data: userData } = await supabase
-          .from('profiles')
-          .select('id, full_name, email, role, created_at')
-          .neq('role', 'admin')
-          .order('created_at', { ascending: false })
-          .limit(100);
+        const userData = profiles
+          .filter(profile => profile.role !== 'admin')
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+          .slice(0, 100);
         
         setUsers((userData || []).map(u => ({
           id: u.id.slice(0, 8).toUpperCase(),
@@ -123,7 +123,10 @@ function AdminDashboard() {
 
         // 6. Recent Activities
         const { data: recentBookings } = await supabase.from('bookings').select('created_at, status').order('created_at', { ascending: false }).limit(3);
-        const { data: recentUsers } = await supabase.from('profiles').select('full_name, created_at').order('created_at', { ascending: false }).limit(3);
+        const recentUsers = profiles
+          .slice()
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+          .slice(0, 3);
         
         const activities = [];
         recentBookings?.forEach((b, idx) => {
@@ -157,11 +160,9 @@ function AdminDashboard() {
         }
 
         // 8. Interpreters (for approval tab)
-        const { data: interpData } = await supabase
-          .from('profiles')
-          .select('id, full_name, email, languages, approval_status, created_at')
-          .eq('role', 'interpreter')
-          .order('created_at', { ascending: false });
+        const interpData = profiles
+          .filter(profile => profile.role === 'interpreter')
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
         setInterpreters(interpData || []);
 
       } catch (error) {
@@ -175,21 +176,21 @@ function AdminDashboard() {
   }, []);
 
   const handleApproveInterpreter = async (interpreterId) => {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ approval_status: 'approved' })
-      .eq('id', interpreterId);
+    const { error } = await supabase.rpc('approve_interpreter', { p_user_id: interpreterId });
 
     if (error) {
       console.error("Error approving interpreter:", error);
       alert("Failed to approve interpreter.");
     } else {
       alert("Interpreter approved successfully! They can now access the dashboard.");
-      const { data: interpData } = await supabase
-        .from('profiles')
-        .select('id, full_name, email, languages, approval_status, created_at')
-        .eq('role', 'interpreter')
-        .order('created_at', { ascending: false });
+      const { data: profiles, error: profilesError } = await supabase.rpc('get_admin_profiles');
+      if (profilesError) {
+        console.error("Error refreshing interpreter profiles:", profilesError);
+        return;
+      }
+      const interpData = (profiles || [])
+        .filter(profile => profile.role === 'interpreter')
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       setInterpreters(interpData || []);
     }
   };

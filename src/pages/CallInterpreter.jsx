@@ -12,7 +12,6 @@ function CallInterpreter() {
   const [step, setStep] = useState('selection');
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [user, setUser] = useState(null);
-  const [callId, setCallId] = useState(null);
   
   // Call Details State
   const [selectedLanguage, setSelectedLanguage] = useState('Mandarin Chinese');
@@ -51,10 +50,8 @@ function CallInterpreter() {
       setInterpreterStatus('checking');
       // UPDATED: Now checks for 'availability_status' = 'Online' instead of 'status' = 'Active'
       const { count, error } = await supabase
-        .from('profiles')
-        .select('*', { count: 'exact', head: true })
-        .in('role', ['interpreter', 'admin'])
-        .eq('availability_status', 'Online'); 
+        .from('interpreter_directory')
+        .select('id', { count: 'exact', head: true });
       
       if (!error && count > 0) {
         setInterpreterStatus('available');
@@ -96,18 +93,15 @@ function CallInterpreter() {
     return () => clearInterval(interval);
   }, [step, duration, hasAnnounced]);
 
-  const handleEndCall = useCallback(async () => {
+  const handleEndCall = useCallback(() => {
     if (step === 'call_ended') return;
     setStep('call_ended');
-    if (callId) {
-      await supabase.from('calls').update({ status: 'Completed' }).eq('id', callId);
-    }
     setTimeout(() => {
       navigate('/client-dashboard', {
         state: { message: `Successfully completed ${selectedLanguage} interpretation call.`, activeTab: 'calls' }
       });
     }, 3000);
-  }, [callId, navigate, selectedLanguage, step]);
+  }, [navigate, selectedLanguage, step]);
 
   // Auto-end call when paid time elapses
   useEffect(() => {
@@ -140,65 +134,10 @@ function CallInterpreter() {
     setIsPaymentOpen(true);
   };
 
-  const handlePaymentSuccess = async (reference) => {
+  const handlePaymentSuccess = () => {
     setIsPaymentOpen(false);
-    setStep('connecting');
-    
-    if (user) {
-      try {
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('wallet_balance')
-          .eq('id', user.id)
-          .single();
-
-        if (profileError) throw profileError;
-
-        const currentBalance = profileData.wallet_balance || 0;
-        const newBalance = Math.max(0, currentBalance - totalCost);
-
-        const { error: updateError } = await supabase
-          .from('profiles')
-          .update({ wallet_balance: newBalance })
-          .eq('id', user.id);
-
-        if (updateError) throw updateError;
-
-        const { error: txError } = await supabase.from('transactions').insert([{
-          user_id: user.id,
-          type: 'debit',
-          amount: totalCost,
-          description: `Instant ${selectedLanguage} Interpretation (${duration} mins)`,
-          reference: reference?.reference || `INSTANT-${Date.now()}`,
-          created_at: new Date().toISOString()
-        }]);
-
-        if (txError) throw txError;
-
-        const { data: callData, error: callError } = await supabase.from('calls').insert([{
-          user_id: user.id,
-          interpreter_name: 'Instant Match Interpreter',
-          language: selectedLanguage,
-          category: 'Individual',
-          duration_minutes: duration,
-          cost: totalCost,
-          status: 'In Progress',
-          created_at: new Date().toISOString()
-        }]).select().single();
-
-        if (callError) throw callError;
-        setCallId(callData.id);
-        
-        setTimeout(() => {
-          setStep('in_call');
-        }, 2500);
-
-      } catch (err) {
-        console.error("Error processing payment and updating wallet:", err);
-        alert("Payment was successful, but there was an error updating your wallet. Please contact support with your transaction reference.");
-        setStep('selection');
-      }
-    }
+    setStep('selection');
+    alert('Calls are unavailable until payment and call assignment are handled by a trusted server.');
   };
 
   // --- LIVE CALL STATE ---

@@ -30,11 +30,9 @@ function Navbar() {
       if (user) {
         setUser(user);
         // Fetch role to conditionally show Admin link
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .single();
+        const { data: profiles, error } = await supabase.rpc('get_my_profile');
+        if (error) console.error('Error fetching user role:', error);
+        const profile = profiles?.[0];
         setUserRole(profile?.role);
       }
     };
@@ -44,11 +42,9 @@ function Navbar() {
       const currentUser = session?.user ?? null;
       setUser(currentUser);
       if (currentUser) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', currentUser.id)
-          .single();
+        const { data: profiles, error } = await supabase.rpc('get_my_profile');
+        if (error) console.error('Error fetching user role:', error);
+        const profile = profiles?.[0];
         setUserRole(profile?.role);
       } else {
         setUserRole(null);

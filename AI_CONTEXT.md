@@ -28,15 +28,28 @@ Canonical governance and discovery documents are under [docs/](docs/).
 - `npm run build`: passes
 - `npm run lint`: passes
 - `npm test`: passes 2 environment guard tests
-- A draft Supabase migration exists but has not been validated locally or applied to a hosted project
+- A draft Supabase migration is applied and verified only in the isolated local `access-wp2-validation` project; no hosted project was contacted
 - No Supabase functions discovered
 - No authorised live project schema or RLS evidence available
 - The main Vite bundle emits a size warning (approximately 1.11 MB)
 - WP0/WP1 repository audit is complete at revision `50f6a0f`; see `docs/05-implementation/BASELINE_REVALIDATION.md` and `SCHEMA_FRONTEND_COMPATIBILITY.md`
+- WP2 static database security review is complete at revision `33667402e26425fc2462debbcffac59452a33798`; see `docs/05-implementation/DATABASE_SECURITY_REVIEW.md`, `MIGRATION_FINDINGS_REGISTER.md`, `SECURITY_TEST_MATRIX.md`, and `LOCAL_SUPABASE_VALIDATION.md`
+- The isolated local Supabase stack recovered and is healthy; selected rollback-only RLS tests ran, with remaining coverage documented
+- Local testing found an effective `TRUNCATE` grant to `anon`/`authenticated` on sampled RLS-protected tables; Data API exploitability is untested (DB-019)
+- Runtime tests confirmed AI consent revocation is denied and ordinary company members can read company-associated finance records; client policy decisions remain open
 - `profiles.wallet_balance` is absent from the draft migration
 - `public.transactions` is a view, not an insertable table
 - The frontend has one Edge Function invoke (`generate-ai-summary`) but no repository implementation
-- No `.rpc(...)` or browser `.storage` call was found
+- At the WP1 baseline, no `.rpc(...)` or browser `.storage` call was found; authorized remediation later added profile, approval, membership, and consent RPCs
+
+## Authorized remediation follow-up
+
+- The user authorized implementing the WP2 findings. Additive migrations `20261206120000_wp2_security_remediation.sql` and `20261206130000_authoritative_ai_consent.sql` are applied only in isolated local project `access-wp2-validation`.
+- Profile field grants and guarded self/admin RPCs, consent grant/revoke, corporate-finance role checks, active-company checks, manager membership operations, ledger adjustment/refund projections, immutability, and audit triggers passed selected rollback-only local tests.
+- Effective `TRUNCATE` is absent for `anon`/`authenticated` on inspected `public` tables, but remains granted on platform-owned `storage.objects`; no destructive operation or hosted database access occurred.
+- Browser wallet writes and unverified payment callbacks were removed. Payment, wallet funding, browser booking settlement, and call initiation are disabled until trusted server-side verification/operations are implemented.
+- `CorporateDashboard` still contains frontend/schema mismatches and is not complete. Remaining test coverage and limitations are in `docs/05-implementation/LOCAL_SUPABASE_VALIDATION.md`.
+- The original initial migration and `Master Prompt.md` were not modified. The repository remains dirty and all pre-existing work was preserved.
 
 ## Current gate
-WP0/WP1 stopped at the evidence review gate. Preserve existing work. Do not edit application source or migrations and do not apply hosted Supabase changes. Begin WP2 only after explicit authorization.
+Stop after the authorized remediation follow-up. Review the residual Storage privilege, provider/server workflow requirements, corporate frontend/schema mismatch, and remaining test matrix before authorizing any further work. No hosted deployment or WP3 work is authorized.

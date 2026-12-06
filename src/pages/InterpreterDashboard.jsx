@@ -68,7 +68,7 @@ function InterpreterDashboard() {
     if (clientIds.length > 0) {
       const { data: clients, error: clientError } = await supabase
         .from('profiles')
-        .select('id, full_name, email, phone')
+        .select('id, full_name')
         .in('id', clientIds);
       
       if (!clientError && clients) {
@@ -83,9 +83,9 @@ function InterpreterDashboard() {
       const client = clientProfiles[clientId] || {};
       return {
         id: b.id,
-        client_name: client.full_name || 'Client',
-        client_email: client.email || 'N/A',
-        client_phone: client.phone || 'N/A',
+        client_name: b.contact_name || client.full_name || 'Client',
+        client_email: b.contact_email || 'N/A',
+        client_phone: b.contact_phone || 'N/A',
         date: new Date(b.scheduled_time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         time: new Date(b.scheduled_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
         type: b.booking_type || 'Video Call',
@@ -133,18 +133,16 @@ function InterpreterDashboard() {
       }
       setUser(user);
 
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+      const { data: profiles, error: profileError } = await supabase.rpc('get_my_profile');
+      if (profileError) console.error("Error fetching profile:", profileError);
+      const profileData = profiles?.[0];
 
       const newProfile = {
         name: profileData?.full_name || profileData?.name || '',
         email: user.email || profileData?.email || '',
         phone: profileData?.phone || '',
         interpreterId: `INT-${user.id.slice(0, 6).toUpperCase()}`,
-        bio: profileData?.bio || '',
+        bio: profileData?.professional_info || '',
         photo: profileData?.avatar_url || profileData?.photo || null,
         languages: profileData?.languages || [],
         certifications: profileData?.certifications || []
@@ -241,9 +239,8 @@ function InterpreterDashboard() {
     const { error } = await supabase.from('profiles').update({
       full_name: profile.name,
       phone: profile.phone, 
-      bio: profile.bio,
+      professional_info: profile.bio,
       languages: profile.languages, 
-      certifications: profile.certifications,
       availability_status: availability
     }).eq('id', user.id);
 

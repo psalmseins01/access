@@ -20,7 +20,7 @@ function Login() {
     setLoading(true);
     setError('');
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
+    const { error: authError } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
@@ -30,11 +30,13 @@ function Login() {
       setLoading(false);
     } else {
       // SMART ROUTING: Check the user's role to redirect them to the correct portal
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', data.user.id)
-        .single();
+      const { data: profiles, error: profileError } = await supabase.rpc('get_my_profile');
+      if (profileError) {
+        setError('Unable to load your account profile. Please try again.');
+        setLoading(false);
+        return;
+      }
+      const profile = profiles?.[0];
 
       const role = profile?.role;
       

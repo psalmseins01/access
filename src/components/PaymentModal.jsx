@@ -1,118 +1,20 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { usePaystackPayment } from 'react-paystack';
 
-function PaymentModal({ isOpen, onClose, amount, purpose, onSuccess, userEmail }) {
+function PaymentModal({ isOpen, onClose, amount, purpose, userEmail }) {
   const navigate = useNavigate();
   const [selectedMethod, setSelectedMethod] = useState('paystack');
   const [isSuccess, setIsSuccess] = useState(false);
   const [transactionRef, setTransactionRef] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const isLoading = false;
 
   const displayAmount = amount ? Number(amount).toFixed(2) : '0.00';
   const displayPurpose = purpose || 'Interpretation Service';
-  const amountInSmallestUnit = Math.round(Number(amount) * 100);
-
-  const paystackKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
-
-  const config = {
-    reference: `TXN-${new Date().getTime()}`,
-    email: userEmail || 'customer@example.com',
-    amount: amountInSmallestUnit,
-    publicKey: paystackKey, 
-    currency: 'NGN',
-    metadata: {
-      custom_fields: [
-        { display_name: "Purpose", variable_name: "purpose", value: displayPurpose },
-        { display_name: "Customer Email", variable_name: "email", value: userEmail }
-      ]
-    }
-  };
-
-  const initializePayment = usePaystackPayment(config);
-
   if (!isOpen) return null;
 
   const handlePayment = () => {
-    setErrorMessage('');
-    
-    // 1. Handle Bank Transfer
-    if (selectedMethod === 'bank_transfer') {
-      setIsLoading(true);
-      try {
-        const mockRef = `BANK-${new Date().getTime()}`;
-        setTransactionRef({ reference: mockRef });
-        setIsSuccess(true);
-        if (onSuccess) {
-          onSuccess({ reference: mockRef, status: 'success', method: 'bank_transfer' });
-        }
-      } catch (error) {
-        console.error("Bank transfer error:", error);
-        setErrorMessage("Failed to process bank transfer confirmation.");
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // 2. Handle Paystack
-    if (selectedMethod === 'paystack') {
-      if (!paystackKey) {
-        setErrorMessage("Paystack is not configured. Please add VITE_PAYSTACK_PUBLIC_KEY to your .env file.");
-        return;
-      }
-
-      setIsLoading(true);
-
-      const onSuccessHandler = (reference) => {
-        console.log("✅ Paystack payment successful:", reference);
-        try {
-          setTransactionRef(reference);
-          setIsSuccess(true);
-          setIsLoading(false);
-          
-          // Call parent onSuccess callback (which shows the success modal in BookInterpreter)
-          if (onSuccess) {
-            try {
-              onSuccess(reference);
-            } catch (err) {
-              console.error("Error in parent onSuccess callback:", err);
-            }
-          }
-        } catch (error) {
-          console.error("Error processing success:", error);
-          setIsLoading(false);
-          setErrorMessage("Payment succeeded but there was an error processing your booking.");
-        }
-      };
-
-      const onCloseHandler = () => {
-        console.log('Payment modal closed by user');
-        setIsLoading(false);
-        setErrorMessage('Payment was cancelled. Please try again or use Bank Transfer.');
-      };
-
-      try {
-        console.log("Initializing Paystack payment...");
-        initializePayment(onSuccessHandler, onCloseHandler);
-        
-        // SAFETY TIMEOUT: Prevents the modal from hanging forever if Paystack test mode freezes
-        setTimeout(() => {
-          if (isLoading) {
-            console.warn("⚠️ Paystack payment taking too long, resetting state");
-            setIsLoading(false);
-            setErrorMessage("Payment is taking too long. Please try again or use Bank Transfer.");
-          }
-        }, 30000); // 30 second timeout
-        
-      } catch (error) {
-        console.error("❌ Paystack initialization error:", error);
-        setIsLoading(false);
-        setErrorMessage("Failed to open Paystack. Please disable your popup blocker or try Bank Transfer instead.");
-      }
-      return;
-    }
+    setErrorMessage('Payments are unavailable until server-side provider verification is configured.');
   };
 
   const handleClose = () => {
@@ -124,7 +26,6 @@ function PaymentModal({ isOpen, onClose, amount, purpose, onSuccess, userEmail }
       setTransactionRef(null);
       setSelectedMethod('paystack');
       setErrorMessage('');
-      setIsLoading(false);
       onClose();
     }
   };
@@ -144,7 +45,7 @@ Amount Paid: $${displayAmount}
 Payment Method: ${methodText}
 Customer Email: ${userEmail || 'N/A'}
 ----------------------------------------
-Status: SUCCESSFUL
+Status: PENDING VERIFICATION
 ========================================
 Thank you for choosing Access Lingua!
 For support: support@accesslingua.com
@@ -184,11 +85,11 @@ For support: support@accesslingua.com
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h2 className="text-2xl font-bold text-brand-navy dark:text-white mb-2">Payment Confirmed!</h2>
-            <p className="text-gray-500 dark:text-gray-400 mb-6">Processing your booking...</p>
+            <h2 className="text-2xl font-bold text-brand-navy dark:text-white mb-2">Payment Submitted</h2>
+            <p className="text-gray-500 dark:text-gray-400 mb-6">Awaiting server verification. No wallet credit or service is issued by this screen.</p>
             
             <div className="bg-gray-50 dark:bg-gray-700/50 p-5 rounded-xl mb-6 border border-gray-100 dark:border-gray-600">
-              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold mb-1">Amount Paid</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold mb-1">Requested Amount</p>
               <p className="text-3xl font-black text-brand-navy dark:text-white">${displayAmount}</p>
               <p className="text-xs text-gray-400 mt-2 font-mono">Ref: {transactionRef?.reference}</p>
             </div>
@@ -261,7 +162,7 @@ For support: support@accesslingua.com
                   <div className="absolute top-2 right-2 w-2 h-2 bg-green-500 rounded-full"></div>
                 )}
                 <span className="font-black text-green-600 dark:text-green-400 text-sm">Card Payment</span>
-                <span className="text-[10px] text-gray-500 mt-1">via Paystack</span>
+                <span className="text-[10px] text-gray-500 mt-1">Unavailable pending verification</span>
               </button>
               
               <button 
@@ -277,66 +178,22 @@ For support: support@accesslingua.com
                   <div className="absolute top-2 right-2 w-2 h-2 bg-brand-royal rounded-full"></div>
                 )}
                 <span className="font-black text-brand-navy dark:text-white text-sm">Bank Transfer</span>
-                <span className="text-[10px] text-gray-500 mt-1">Instant Confirm</span>
+                <span className="text-[10px] text-gray-500 mt-1">Unavailable</span>
               </button>
             </div>
 
             {selectedMethod === 'bank_transfer' && (
               <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-5 mb-6 animate-fadeIn">
-                <h3 className="font-bold text-brand-navy dark:text-white mb-3 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-brand-royal" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-                  Transfer Details
-                </h3>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 dark:text-gray-400">Bank Name:</span>
-                    <span className="font-bold text-gray-800 dark:text-gray-200">Access Bank</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600 dark:text-gray-400">Account Number:</span>
-                    <div className="flex items-center space-x-2">
-                      <span className="font-mono font-bold text-brand-royal text-lg">0123456789</span>
-                      <button 
-                        onClick={() => navigator.clipboard.writeText('0123456789')}
-                        className="text-xs bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 px-2 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition"
-                      >
-                        Copy
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 dark:text-gray-400">Account Name:</span>
-                    <span className="font-bold text-gray-800 dark:text-gray-200">Access Lingua Ltd</span>
-                  </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-800">
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                    Once you have made the transfer, click the button below to instantly confirm.
-                  </p>
-                  <button 
-                    onClick={handlePayment}
-                    disabled={isLoading}
-                    className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-bold py-3 rounded-xl transition shadow-md flex items-center justify-center space-x-2"
-                  >
-                    {isLoading ? (
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    ) : (
-                      <>
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                        <span>I Have Made The Transfer</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Bank transfer is unavailable until a server-verified payment workflow is configured. Do not send funds using this screen.
+                </p>
               </div>
             )}
 
             {selectedMethod === 'paystack' && (
               <button 
                 onClick={handlePayment}
-                disabled={isLoading || !paystackKey}
+                disabled={isLoading}
                 className="w-full bg-brand-royal hover:bg-brand-navy disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition shadow-lg flex items-center justify-center space-x-2"
               >
                 {isLoading ? (
@@ -346,7 +203,7 @@ For support: support@accesslingua.com
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
-                    <span>Pay ${displayAmount} Securely</span>
+                    <span>Payment unavailable</span>
                   </>
                 )}
               </button>

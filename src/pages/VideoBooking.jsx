@@ -28,7 +28,7 @@ function VideoBooking() {
   // Core 4 Languages & Briefing States
   const [selectedLanguage, setSelectedLanguage] = useState('Mandarin Chinese');
   const [briefingContext, setBriefingContext] = useState('');
-  const [secureRoomId, setSecureRoomId] = useState('');
+  const [secureRoomId] = useState('');
 
   // Meeting Platform & Link States
   const [meetingPlatform, setMeetingPlatform] = useState('secure-room');
@@ -56,10 +56,8 @@ function VideoBooking() {
   useEffect(() => {
     const fetchInterpreter = async () => {
       const { data, error } = await supabase
-        .from('profiles')
+        .from('interpreter_directory')
         .select('id, full_name')
-        .eq('role', 'interpreter')
-        .eq('availability_status', 'Online')
         .limit(1)
         .single();
 
@@ -147,91 +145,10 @@ function VideoBooking() {
     }
   };
 
-  const handlePaymentSuccess = async (reference) => {
+  const handlePaymentSuccess = () => {
     setIsPaymentOpen(false);
-    console.log("Payment success triggered. User:", user);
-    
-    // CRITICAL FIX: Only save to DB if user is authenticated
-    if (user && selectedDate && selectedTime && matchedInterpreter) {
-      try {
-        // 1. Fetch current wallet balance
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('wallet_balance')
-          .eq('id', user.id)
-          .single();
-
-        if (profileError) throw profileError;
-
-        const currentBalance = profileData.wallet_balance || 0;
-        const newBalance = Math.max(0, currentBalance - totalCost);
-
-        // 2. Deduct from wallet
-        const { error: updateError } = await supabase
-          .from('profiles')
-          .update({ wallet_balance: newBalance })
-          .eq('id', user.id);
-
-        if (updateError) throw updateError;
-
-        // 3. Log the debit transaction
-        const { error: txError } = await supabase.from('transactions').insert([{
-          user_id: user.id,
-          client_id: user.id, // Fallback for schema compatibility
-          type: 'debit',
-          amount: totalCost,
-          description: `Video Interpretation Booking (${selectedLanguage}, ${duration} mins)`,
-          reference: reference?.reference || `VIDEO-${Date.now()}`,
-          created_at: new Date().toISOString()
-        }]);
-
-        if (txError) console.error("Transaction error:", txError);
-
-        // 4. Save booking record to Supabase
-        const scheduledTime = new Date(`${selectedDate}T${selectedTime}:00`).toISOString();
-        const roomId = Math.random().toString(36).substring(2, 10).toUpperCase();
-        setSecureRoomId(roomId);
-
-        // Determine the final meeting link to save
-        const finalMeetingLink = meetingPlatform === 'secure-room' 
-          ? `https://accesslingua.com/room/${roomId}` 
-          : meetingLink;
-
-        console.log("Attempting to save booking to database...");
-        const { data: newBooking, error: bookingError } = await supabase.from('bookings').insert([{
-          client_id: user.id,
-          user_id: user.id, // Added to match your DB schema and RLS policies
-          interpreter_id: matchedInterpreter.id !== 'mock-interpreter' ? matchedInterpreter.id : null,
-          language: selectedLanguage,
-          booking_type: 'Video Call',
-          duration_minutes: duration,
-          scheduled_time: scheduledTime,
-          briefing_notes: briefingContext,
-          is_premium: isPremium,
-          status: 'scheduled',
-          estimated_rate: totalCost,
-          meeting_platform: meetingPlatform,
-          meeting_link: finalMeetingLink
-        }]).select(); // Added .select() to verify what was saved
-
-        if (bookingError) {
-          console.error("Booking DB Error:", bookingError);
-          throw bookingError;
-        } else {
-          console.log("✅ Booking saved successfully:", newBooking);
-        }
-
-      } catch (err) {
-        console.error("Error processing payment and updating wallet:", err);
-        alert("Payment was successful, but there was an error saving the booking. Please contact support with your transaction reference: " + (reference?.reference || 'N/A'));
-      }
-    } else {
-      console.error("User or booking details missing during payment success");
-      alert("Error: You must be logged in to complete this booking. Please try again.");
-      return; // Prevent showing success screen if data is missing
-    }
-
-    setShowSuccess(true);
+    setShowSuccess(false);
+    alert('Video bookings are unavailable until payment and booking confirmation are handled by a trusted server.');
   };
 
   if (loading) {

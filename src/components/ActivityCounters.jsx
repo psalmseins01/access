@@ -80,7 +80,7 @@ function ActivityCounters() {
     const fetchStats = async () => {
       const { count: clientCount } = await supabase
         .from('profiles')
-        .select('*', { count: 'exact', head: true });
+        .select('id', { count: 'exact', head: true });
       
       const { count: callCount } = await supabase
         .from('calls')

@@ -47,7 +47,7 @@ function Register() {
 
     try {
       // 1. Supabase Sign Up
-      const { data: authData, error: authError } = await supabase.auth.signUp({
+      const { error: authError } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -60,27 +60,7 @@ function Register() {
 
       if (authError) throw authError;
 
-      // 2. Create OR Update Profile in 'profiles' table
-      if (authData.user) {
-        // Set approval_status to 'pending' for interpreters, 'approved' for clients
-        const approvalStatus = role === 'interpreter' ? 'pending' : 'approved';
-
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .upsert(
-            {
-              id: authData.user.id,
-              full_name: fullName,
-              email: email,
-              role: role,
-              wallet_balance: 0,
-              approval_status: approvalStatus // <-- NEW: Tracks admin approval
-            },
-            { onConflict: 'id' } 
-          );
-
-        if (profileError) throw profileError;
-      }
+      // The database trigger creates the profile from validated Auth metadata.
 
       // 3. Custom success message based on role
       if (role === 'interpreter') {
