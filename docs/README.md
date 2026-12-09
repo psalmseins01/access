@@ -22,7 +22,7 @@ Where existing implementation conflicts with approved requirements, document the
 
 The active project-wide AI engineering instructions are maintained in:
 
-- `MASTER_PROMPT_v1.1_REMEDIATION.md` — active remediation Master Prompt governing the current corrective engineering phase.
+- `../MASTER_PROMPT_v1.1_REMEDIATION.md` — remediation Master Prompt. Its own header says proposed/pending human review; it must not supersede MOU or approved decisions until formally adopted.
 - `AI_CONTEXT.md` — concise project context and entry point for AI coding agents.
 - `AI_AGENT_RULES.md` — operational rules and constraints for AI-assisted development.
 
@@ -32,15 +32,15 @@ The previous `Master Prompt.md` is retained as a historical reference and must n
 
 | Document | Purpose |
 |---|---|
-| `PROJECT_CHARTER.md` | Project objectives, scope boundaries and engineering principles. |
-| `MOU_REQUIREMENTS.md` | Initial MOU-derived requirements inventory. |
-| `CURRENT_STATE_AUDIT.md` | Evidence-based observations about the supplied codebase. |
-| `FEATURE_INVENTORY.md` | Current application feature and page inventory. |
-| `IMPLEMENTATION_STATE.md` | Current implementation phase, completed work and next actions. |
-| `HANDOFF.md` | Cross-agent continuity instructions and current handoff. |
-| `REQUIREMENTS_TRACEABILITY_MATRIX.md` | Traceability between approved requirements and implementation evidence. |
-| `HIGH_RISK_WORKFLOW_AUDIT.md` | Review of financial, booking, calling and other high-risk workflows. |
-| `BASELINE_CHECK_RESULTS.md` | Recorded build, lint and test baseline results. |
+| `00-governance/PROJECT_CHARTER.md` | Project objectives, scope boundaries and engineering principles. |
+| `01-requirements/MOU_REQUIREMENTS.md` | Initial MOU-derived requirements inventory. |
+| `02-discovery/CURRENT_STATE_AUDIT.md` | Evidence-based observations about the supplied codebase. |
+| `02-discovery/FEATURE_INVENTORY.md` | Current application feature and page inventory. |
+| `02-discovery/RISK_REGISTER.md` | Open risks and required controls. |
+| `05-implementation/IMPLEMENTATION_STATE.md` | Current implementation phase, completed work and next actions. |
+| `05-implementation/HANDOFF.md` | Cross-agent continuity instructions and current handoff. |
+| `01-requirements/REQUIREMENTS_TRACEABILITY_MATRIX.md` | Traceability between approved requirements and implementation evidence. |
+| `05-implementation/WP2_1_SECURITY_ACCEPTANCE_REPORT.md` | WP2.1 residual validation and acceptance evidence. |
 
 ## Engineering governance
 

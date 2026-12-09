@@ -1,25 +1,39 @@
-# ACCESS Lingua Copilot Remediation Pack
+# ACCESS Lingua
 
-## Contents
+ACCESS Lingua is a React 19/Vite interpretation and translation platform for ACCESS Lingua Ltd.
 
-- `MASTER_PROMPT_v1.1_REMEDIATION.md` — proposed new governing prompt for the next corrective engineering phase.
-- `COPILOT_CHAT_START_DIRECTIVE.md` — exact instruction to paste into GitHub Copilot Chat to begin the work.
+## Current state
 
-## How to introduce the new Master Prompt
+- The frontend is implemented in `src/` with React Router, Tailwind CSS and PWA build support.
+- Supabase/PostgreSQL schema and security evidence is maintained under `docs/05-implementation/`.
+- WP0 and WP1 repository compatibility work, WP2 database/security review and its isolated remediation follow-up are documented.
+- WP2.1 residual validation and documentation reconciliation is complete as evidence for independent review.
+- No hosted Supabase database was contacted or changed.
+- No WP3 implementation or later work is authorized.
 
-**Do not immediately delete the existing `Master Prompt.md`.** Keep it as historical version 1.0 until the new prompt has been reviewed and accepted.
+## Documentation
 
-Recommended repository-root transition:
+- [Documentation index](docs/README.md)
+- [AI context](AI_CONTEXT.md)
+- [Implementation state](docs/05-implementation/IMPLEMENTATION_STATE.md)
+- [Handoff](docs/05-implementation/HANDOFF.md)
+- [WP2.1 acceptance report](docs/05-implementation/WP2_1_SECURITY_ACCEPTANCE_REPORT.md)
+- [Risk register](docs/02-discovery/RISK_REGISTER.md)
+- [Requirements traceability matrix](docs/01-requirements/REQUIREMENTS_TRACEABILITY_MATRIX.md)
 
-1. Add `MASTER_PROMPT_v1.1_REMEDIATION.md` to the root.
-2. Move the old `Master Prompt.md` to `docs/00-governance/archive/MASTER_PROMPT_v1.0.md` (or retain its current name until the maintainer approves the move). Preserve its contents and Git history.
-3. Update `docs/00-governance/AI_AGENT_RULES.md` and `AI_CONTEXT.md` to identify the approved active prompt as the governing prompt, and identify v1.0 as archived/superseded.
-4. Ensure Copilot instructions or workspace rules point to the active prompt and canonical `docs/` sources; avoid maintaining conflicting duplicate instructions.
-5. Commit the prompt transition as a separate, reviewable documentation-only change.
-6. Paste `COPILOT_CHAT_START_DIRECTIVE.md` into Copilot Chat. The directive explicitly limits the first task to WP0 and WP1 and forbids code/migration edits.
+## Local development
 
-The new prompt is a corrective-phase execution prompt, not a replacement for the MOU or a waiver of existing project governance. The MOU and approved client decisions remain authoritative.
+```powershell
+npm install
+npm run dev
+```
 
-## Important
+Copy `.env.example` to `.env` for local configuration. Never commit `.env`, secrets, provider keys or Supabase service-role keys.
 
-Do not ask Copilot to perform all work packages in one run. Review each bounded deliverable, approve the next work package, and require tests and updated handoff notes before continuing.
+Validation scripts:
+
+```powershell
+npm run lint
+npm test
+npm run build
+```
