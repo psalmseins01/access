@@ -1,5 +1,18 @@
 # Implementation State
 
+## WP2.2-A documentation reconciliation (2026-12-09)
+
+- Evidence from WP2.1 was reconciled with repository documentation and the latest implementation snapshot.
+- The actual repository revision at reconciliation was `acd5fa4b06084573c16f43f5d2d9e8216b903984` on `main`; WP2.1 and earlier local snapshots referenced `d1ef053c0f396f9fa871e801b8330ad135719fed`. Neither revision mismatch changes the test evidence, but it prevents silently presenting an older report as proof of the later repository state.
+- Selected local database controls passed in the isolated `access-wp2-validation` environment. They remain **Previously executed and reported** or **Partially verified**, not independently verified by WP2.2-A and not proof of hosted readiness.
+- Wallet ledger database controls passed selected rollback-only tests, but provider-event processing and real payment operations remain absent.
+- Corporate database membership and finance controls passed selected local tests; the CorporateDashboard schema mismatch remains open.
+- AI consent ownership and revoke database controls passed locally; no processing-time enforcement or AI provider exists.
+- Storage platform-level `TRUNCATE` and authenticated API reachability remain unresolved under DB-019.
+- Booking overlap and browser insert restrictions passed selected local database checks; trusted assignment, lifecycle, billing and provider workflows remain blocked.
+- Public interpreter directory checks remain limited to a synthetic approved directory record; complete portal/approval validation is not claimed.
+- Final production acceptance remains NOT RECOMMENDED pending hosted evidence and approved provider decisions.
+
 ## Current phase
 Authorized WP2 remediation applied and tested only in the isolated local Supabase project; hosted deployment and remaining platform-dependent findings are blocked pending review
 

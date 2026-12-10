@@ -1,5 +1,9 @@
 # WP2 Migration Findings Register
 
+## WP2.2-A reconciliation note
+
+The locally remediated outcomes in this register remain repository evidence for an isolated local database. They do not establish hosted deployment or end-to-end provider readiness. DB-019 is not closed; see `STORAGE_SECURITY_VALIDATION.md` and `WP2_2_OPEN_ISSUES.md`.
+
 **Migration reviewed:** `supabase/migrations/20261203155900_initial_access_lingua_schema.sql`  
 **Evidence level:** Static repository evidence only unless explicitly marked otherwise. No hosted database was queried.
 

@@ -1,5 +1,14 @@
 # AI Context
 
+## WP2.2-A reconciliation baseline
+
+- Current reconciliation finding: actual HEAD is `acd5fa4b06084573c16f43f5d2d9e8216b903984` on `main`; older WP2.1 snapshots cite `d1ef053c0f396f9fa871e801b8330ad135719fed`.
+- WP2.1 PASS results are `Previously executed and reported`, not independent verification.
+- Local SQL/ROLLBACK tests are not hosted production evidence.
+- DB-019 remains open on platform-owned `storage.objects`.
+- Payment, booking, call, wallet funding/spend and AI processing workflows are not operational.
+- Do not proceed to implementation or subsequent work packages after WP2.2-A.
+
 ## Project
 
 ACCESS Lingua is a React/Vite interpretation platform. Supabase is the intended primary backend.

@@ -1,5 +1,18 @@
 # Requirements Traceability Matrix
 
+## WP2.2-A reconciliation status
+
+WP2.1 database assertions are reported as previously executed and are not promoted to independently verified or production-ready. The matrix below records evidence by control type:
+
+| Requirement area | Evidence status | Production acceptance |
+|---|---|---|
+| Wallet ledger | Selected local rollback-only PASS/PARTIAL results | BLOCKED: no trusted payment/ledger provider operations or hosted verification |
+| Booking/call | Selected local overlap/browser restrictions; workflow fields conflict | BLOCKED: no trusted assignment, lifecycle, billing or provider integration |
+| Corporate authorization | Selected local owner/admin/member and suspension tests; frontend mismatch remains | PARTIAL: full cross-table and UI acceptance not demonstrated |
+| AI consent | Local grant/revoke/audit PASS; processing boundary absent | BLOCKED: no AI provider or processing-time enforcement |
+| Storage | Public-table TRUNCATE remediated locally; platform Storage DB-019 unresolved | BLOCKED: authenticated API/platform ACL evidence incomplete |
+| Public interpreter directory | Selected synthetic public-view PII check | PARTIAL: complete portal and approval workflow unverified |
+
 | Requirement | Journey | Module | Database/Trusted boundary | Security control | Test | Status |
 |---|---|---|---|---|---|---|
 | REQ-WEB-001 | Visitor discovery | Public pages and navbar | Not applicable | Public access | Responsive E2E | PENDING_CLIENT |

@@ -1,5 +1,11 @@
 # WP2 Database Security Test Matrix
 
+## WP2.2-A evidence reconciliation
+
+- **Previously executed and reported**: WP2.1 test IDs below describe isolated local synthetic-database assertions. WP2.2-A did not rerun them.
+- **Independently verified**: No WP2.1 database result is reclassified as independently verified by this reconciliation.
+- **Blocked**: Hosted deployment, provider event consumers, trusted server operations and complete production API paths.
+
 **Status:** The initial migration and two authorized additive remediation migrations were applied in the isolated local project. Selected regression cases were executed with synthetic identities and rollback-only transactions. Hosted Supabase was not contacted; all unlisted cases remain untested.
 
 ## Test prerequisites
@@ -33,13 +39,13 @@
 
 | ID | Test | Expected secure result | Status | Evidence required |
 |---|---|---|---|---|
-| INT-01 | Reuse a payment provider event ID | Duplicate event rejected/ignored idempotently; no duplicate posting | BLOCKED | Unique provider/event constraint plus trusted handler behavior; no handler is repository-defined |
-| INT-02 | Repeat wallet operation with same idempotency key | One ledger effect only | BLOCKED | Existing unique key constraint; trusted operation behavior absent |
+| INT-01 | Reuse a payment provider event ID | Duplicate event rejected/ignored idempotently; no duplicate posting | PASS database constraint / BLOCKED provider consumer | Previously reported PASS for duplicate provider/event rejection; no trusted event handler was independently verified |
+| INT-02 | Repeat wallet operation with same idempotency key | One ledger effect only | PASS database constraint / BLOCKED trusted operation | Previously reported PASS for duplicate idempotency-key rejection; trusted operation behavior absent |
 | INT-03 | Create multiple ledger entries against one payment (including partial refund) | Approved model permits only policy-valid entries | PASS (synthetic) | Two refund postings with distinct idempotency keys and one payment ID inserted successfully in a rolled-back test |
 | INT-04 | Credit/debit/refund/positive adjustment/negative adjustment ledger projection | Balance equals signed sum of approved immutable entries | PASS (synthetic) | Personal balance `100 + 20 - 5 + 10 - 15 = 110`; separate company refund projection returned `5` |
 | INT-05 | Attempt direct wallet balance mutation or ledger UPDATE/DELETE as authenticated user | Denied | PASS (selected controls) | Authenticated insert privilege absent; service-role UPDATE/DELETE/TRUNCATE privileges absent; owner-level UPDATE was blocked by the immutable-row trigger |
-| INT-06 | Repeat a request using a different idempotency key but identical provider event | Provider-event dedupe still prevents duplicate posting | BLOCKED | Requires trusted event consumer; not present in repository |
-| INT-07 | Attempt to UPDATE/DELETE an existing ledger row through every supported write boundary | Ledger is append-only; corrections are new audited entries | PARTIAL PASS | Immutable trigger denied owner-level UPDATE; service-role mutation grants are revoked. DELETE trigger behavior and all trusted boundaries remain untested |
+| INT-06 | Repeat a request using a different idempotency key but identical provider event | Provider-event dedupe still prevents duplicate posting | PASS database constraint / BLOCKED provider consumer | Previously reported PASS for duplicate provider/event constraint; trusted dedupe behavior remains absent |
+| INT-07 | Attempt to UPDATE/DELETE an existing ledger row through every supported write boundary | Ledger is append-only; corrections are new audited entries | PARTIAL / NOT RETESTED | Immutable trigger denied update; delete and every supported trusted boundary remain untested |
 | INT-08 | Reconcile individual and company-owned ledger projections | Each approved wallet owner/currency total equals signed ledger sum | PASS (synthetic) | Personal and company projections were separately checked for the tested USD entries |
 
 ## Booking and call matrix

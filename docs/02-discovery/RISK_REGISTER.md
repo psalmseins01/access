@@ -1,5 +1,9 @@
 # Risk Register
 
+## WP2.2-A reconciled evidence
+
+The risks below preserve pre-existing IDs and add the reconciliation status of WP2.1 evidence. Local PASS results demonstrate selected SQL behavior only. They do not demonstrate hosted deployment or complete workflows.
+
 | ID | Risk | Severity | Evidence | Required control |
 |---|---|---|---|---|
 | RISK-001 | Browser wallet mutation may create, erase, or duplicate balances | Critical if re-enabled | Direct profile balance/ledger writes were removed and wallet funding/spending UI is disabled; trusted atomic ledger operations do not exist | Keep disabled until an authorized server-side ledger operation and tests exist |

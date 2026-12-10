@@ -1,5 +1,12 @@
 # ACCESS Lingua — AI Context
 
+## WP2.2-A reconciliation baseline
+
+- Current HEAD at reconciliation: `acd5fa4b06084573c16f43f5d2d9e8216b903984` on `main`.
+- WP2.1 reports contain previously executed local evidence, not independent WP2.2-A verification or hosted readiness.
+- Wallet, corporate, consent and Storage findings remain classified by the reconciliation report and open-issues document.
+- No source, migration, environment or deployment work belongs to WP2.2-A.
+
 > Read this file first when entering the repository. Then read only the relevant project documents and source files for the assigned task.
 
 ## Project identity

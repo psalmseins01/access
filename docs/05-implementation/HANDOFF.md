@@ -1,5 +1,20 @@
 # Handoff
 
+## WP2.2-A reconciliation checkpoint
+
+WP2.2-A reconciled the canonical documents, WP2.1 reports and `current_state.md` without application or migration changes. The reconciliation report is [WP2_2_DOCUMENTATION_RECONCILIATION_REPORT.md](WP2_2_DOCUMENTATION_RECONCILIATION_REPORT.md).
+
+Current interpretation:
+
+- Local migrated database evidence is not hosted or production evidence.
+- PASS and PARTIAL/NOT RETESTED results from WP2.1 are preserved, and previously reported PASS results are not reclassified as independent WP2.2-A verification.
+- `INT-01/INT-06`, `INT-02`, `INT-03/INT-04/INT-08`, and `WALLET-01` preserve PASS status for the database assertions reported in WP2.1. End-to-end provider handling is still absent.
+- `INT-05/INT-07` remain PASS for the update denial / PARTIAL for delete and complete append-only boundary coverage.
+- DB-019 remains unresolved on platform-owned `storage.objects`.
+- Corporate, booking/call, AI consent processing, payment and public-directory acceptance remain partial or blocked.
+
+No source, SQL, environment, deployment or Git history change was made by WP2.2-A. Stop before WP2.2-B, WP2.2-C, WP2.3 or WP3.
+
 ## Purpose
 The user authorized remediation after WP2. The additive remediation migrations and related frontend safeguards have been applied and tested only in isolated local project `access-wp2-validation`. Stop here for review; do not deploy hosted changes or begin WP3.
 
